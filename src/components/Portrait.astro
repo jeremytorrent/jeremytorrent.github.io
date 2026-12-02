@@ -1,0 +1,14 @@
+---
+import { profile } from '../data/profile';
+interface Props { language?: 'en' | 'fr' }
+const { language = 'en' } = Astro.props;
+const { path, alt, altFr, width, height } = profile.portrait;
+---
+<img
+  class="portrait"
+  src={path}
+  alt={language === 'fr' ? altFr : alt}
+  width={width}
+  height={height}
+  decoding="async"
+/>

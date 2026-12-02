@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Portrait from '../components/Portrait.astro';
 import ProfileLinks from '../components/ProfileLinks.astro';
 import PublicationEntry from '../components/PublicationEntry.astro';
 import StomFeature from '../components/StomFeature.astro';
@@ -11,8 +12,9 @@ import { featuredPublications, publications } from '../lib/publications';
   description="Jeremy Torrent is a Swiss researcher in sport management. Explore his work on talent development, decision architecture and governance in elite sport."
   kind="website"
 >
-  <section class:list={['hero', { 'with-portrait': profile.portrait }]}>
+  <section class="hero">
     <div class="hero-copy">
+      <Portrait />
       <p class="kicker">{profile.field}</p>
       <h1>{profile.name}</h1>
       <p class="hero-bio">{profile.bio}</p>
@@ -22,9 +24,7 @@ import { featuredPublications, publications } from '../lib/publications';
       </div>
       <ProfileLinks labels={['ORCID', 'Google Scholar', 'ResearchGate', 'LinkedIn']} />
     </div>
-    {profile.portrait ? (
-      <img class="portrait" src={profile.portrait.path} alt={profile.portrait.alt} width={profile.portrait.width} height={profile.portrait.height} />
-    ) : <StomFeature />}
+    <StomFeature />
   </section>
 
   {featuredPublications.length > 0 && <section class="section-row" aria-labelledby="selected">

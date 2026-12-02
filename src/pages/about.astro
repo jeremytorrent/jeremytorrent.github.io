@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Portrait from '../components/Portrait.astro';
 import ProfileLinks from '../components/ProfileLinks.astro';
 import { evidence, profile, profilePaths, stom } from '../data/profile';
 import reviewVenues from '../data/peer-reviews.json';
@@ -15,6 +16,7 @@ const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspe
   kind="profile"
 >
   <div class="page-intro">
+    <Portrait />
     <h1>About {profile.name}</h1>
     <p>I am a Swiss researcher in sport management and an associate researcher at {profile.affiliation} in Neuchâtel. I study how decisions about selection, evaluation and access to training shape athlete development in elite sport, particularly in football.</p>
     <a class="language-switch" href={profilePaths.fr} lang="fr" hreflang="fr">Version française</a>

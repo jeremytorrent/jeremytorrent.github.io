@@ -27,7 +27,7 @@ export function pageGraph(
       jobTitle: profile.role,
       affiliation: { '@type': 'Organization', name: profile.affiliation },
       identifier: { '@type': 'PropertyValue', propertyID: 'ORCID', value: profile.orcid },
-      image: profile.portrait ? new URL(profile.portrait.path, site).href : undefined,
+      image: new URL(profile.portrait.path, site).href,
       sameAs: profile.profiles.map(({ url }) => url),
     });
   }

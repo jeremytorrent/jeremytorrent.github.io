@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Portrait from '../../components/Portrait.astro';
 import ProfileLinks from '../../components/ProfileLinks.astro';
 import PublicationEntry from '../../components/PublicationEntry.astro';
 import { evidence, profile, profilePaths, stom } from '../../data/profile';
@@ -12,6 +13,7 @@ import { featuredPublications } from '../../lib/publications';
   language="fr"
 >
   <div class="page-intro">
+    <Portrait language="fr" />
     <h1>Jeremy Torrent</h1>
     <p>Je suis chercheur associé à la {profile.affiliation}, à Neuchâtel. Mes travaux en management du sport examinent les effets des décisions de sélection, d’évaluation et d’accès à l’entraînement sur le développement des joueurs dans le football de haut niveau.</p>
     <a class="language-switch" href={profilePaths.en} lang="en" hreflang="en">English profile and CV</a>

@@ -30,7 +30,7 @@ npm run check:dist
 
 Pour proposer un CV PDF, déposer la version publique dans `public/cv.pdf` et donner à `profile.cvPdf` la valeur `'/cv.pdf'`. La page About affiche alors le lien.
 
-Pour intégrer un portrait, déposer un fichier optimisé dans `public/` et renseigner `profile.portrait` avec son chemin public, sa description alternative et ses dimensions réelles. Le portrait prend la place du bloc STOM à l’accueil. Le bloc reste disponible sur la page Research.
+Le portrait s’affiche à l’accueil et sur les pages de profil anglaise et française. Pour le remplacer, déposer un fichier optimisé dans `public/` et renseigner `profile.portrait` avec son chemin public, ses descriptions alternatives et ses dimensions réelles.
 
 ## Bibliographie
 
