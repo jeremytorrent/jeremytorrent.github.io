@@ -1,10 +1,10 @@
 export const profile = {
   name: 'Jeremy Torrent',
   orcid: '0000-0003-3545-5788',
-  field: 'Sport management and athlete development',
+  field: 'Sport management and governance',
   affiliation: 'Haute École Arc Santé',
   role: 'Associate Researcher',
-  bio: 'I am a Swiss researcher in sport management. I study how decisions about selection, evaluation and access to training shape athlete development in elite sport, particularly in football.',
+  bio: 'I am a Swiss sport management researcher. I study how sport organisations make decisions and distribute opportunities, with a focus on the governance of elite football academies.',
   email: 'jeremy.torrent@ik.me',
   portrait: {
     path: '/jeremy-torrent-portrait.webp',
@@ -32,7 +32,7 @@ export const stom = {
   name: 'Swiss Talent Opportunity Monitor',
   url: 'https://swisstalentmonitor.ch/',
   report: 'https://swisstalentmonitor.ch/volumes/founding-baseline-2025-26/',
-  description: 'STOM uses public records to track who receives development opportunities in Swiss football, from youth representative squads to senior competition.',
+  description: 'The monitor uses public records to examine who gets selected for Swiss youth representative squads and who plays at senior level.',
 };
 
 export const profilePaths = { en: '/about/', fr: '/fr/' } as const;

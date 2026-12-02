@@ -24,22 +24,12 @@ const learning = publicationLinks([
 ---
 <Base
   title="Research | Jeremy Torrent"
-  description="Explore Jeremy Torrent’s research on talent development, decision architecture, sport pedagogy and developmental opportunities in Swiss football."
+  description="Explore Jeremy Torrent’s research on sport management, decision-making in elite football academies and how sport organisations allocate opportunities."
 >
   <div class="page-intro">
     <h1>Research</h1>
-    <p>I study how elite sport organisations decide who receives opportunities to develop and what evidence they use to revisit those decisions.</p>
+    <p>My research in sport management focuses on how organisations make decisions, who receives opportunities and how those decisions can be reviewed.</p>
   </div>
-
-  <section class="section-row" id="pathways" aria-labelledby="pathways-title">
-    <div class="section-label">
-      <h2 id="pathways-title">Talent development and athlete pathways</h2>
-    </div>
-    <div class="prose">
-      <p>Selection decisions affect who enters a pathway and how much time athletes have to learn before the next selection. My work examines patterns of representation across youth and senior football, including how birth quarter relates to who appears in senior leagues.</p>
-      {pathway.map(({ path, label }) => <p><a href={path}>{label}</a></p>)}
-    </div>
-  </section>
 
   <section class="section-row" id="decisions" aria-labelledby="decisions-title">
     <div class="section-label">
@@ -50,6 +40,16 @@ const learning = publicationLinks([
       {decisions.length > 0 && <ul class="text-links">
         {decisions.map(({ path, label }) => <li><a href={path}>{label}</a></li>)}
       </ul>}
+    </div>
+  </section>
+
+  <section class="section-row" id="pathways" aria-labelledby="pathways-title">
+    <div class="section-label">
+      <h2 id="pathways-title">Access to opportunities in football</h2>
+    </div>
+    <div class="prose">
+      <p>Selection and playing-time decisions determine who gets access to opportunities at different stages of football. I study how those opportunities are distributed. Some of this work examines patterns by birth quarter in youth and senior football.</p>
+      {pathway.map(({ path, label }) => <p><a href={path}>{label}</a></p>)}
     </div>
   </section>
 

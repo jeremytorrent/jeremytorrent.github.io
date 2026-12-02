@@ -1,10 +1,12 @@
 ---
 import { stom } from '../data/profile';
+interface Props { showChart?: boolean }
+const { showChart = true } = Astro.props;
 ---
 <section class="stom-feature" id="stom" aria-labelledby="stom-title">
   <p class="kicker">Swiss football · 2025/26</p>
   <h2 id="stom-title">{stom.name}</h2>
-  <figure class="stom-figure">
+  {showChart ? <figure class="stom-figure">
     <figcaption>Birth-quarter representation in the Swiss M15 standard pathway</figcaption>
     <div class="stom-scale"><span>Expected (1.00×)</span></div>
     <div class="stom-row">
@@ -18,6 +20,6 @@ import { stom } from '../data/profile';
       <strong>0.28×</strong>
     </div>
     <p class="stom-method">Observed relative to the Swiss birth distribution for the corresponding cohorts.</p>
-  </figure>
+  </figure> : <p class="stom-summary">{stom.description}</p>}
   <a href={stom.report}>Read the 2025/26 report</a>
 </section>

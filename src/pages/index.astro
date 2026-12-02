@@ -8,8 +8,8 @@ import { profile } from '../data/profile';
 import { featuredPublications, publications } from '../lib/publications';
 ---
 <Base
-  title="Jeremy Torrent | Sport Management Research"
-  description="Jeremy Torrent is a Swiss researcher in sport management. Explore his work on talent development, decision architecture and governance in elite sport."
+  title="Jeremy Torrent | Sport Management and Governance"
+  description="Jeremy Torrent researches sport management and governance, with a focus on how sport organisations make decisions and distribute opportunities in elite football."
   kind="website"
 >
   <section class="hero">
@@ -24,7 +24,7 @@ import { featuredPublications, publications } from '../lib/publications';
       </div>
       <ProfileLinks labels={['ORCID', 'Google Scholar', 'ResearchGate', 'LinkedIn']} />
     </div>
-    <StomFeature />
+    <StomFeature showChart={false} />
   </section>
 
   {featuredPublications.length > 0 && <section class="section-row" aria-labelledby="selected">
