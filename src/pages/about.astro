@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import ProfileLinks from '../components/ProfileLinks.astro';
-import { evidence, profile } from '../data/profile';
+import { evidence, profile, stom } from '../data/profile';
 import reviewVenues from '../data/peer-reviews.json';
 
 const totalReviews = reviewVenues.reduce((total, venue) => total + venue.count, 0);
@@ -25,8 +25,12 @@ const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspe
     </div>
     <div class="cv-list">
       <div>
-        <h3>Editorial work</h3>
+        <h3 id="editorial-work">Editorial work</h3>
         <dl>
+          <div>
+            <dt>Editor-in-Chief</dt>
+            <dd><a href={stom.url}>Swiss Talent Monitor</a></dd>
+          </div>
           <div>
             <dt>Associate Editor</dt>
             <dd><a href={evidence.sage}>Journal of Sports Analytics</a></dd>
