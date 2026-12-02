@@ -1,0 +1,38 @@
+export const profile = {
+  name: 'Jeremy Torrent',
+  orcid: '0000-0003-3545-5788',
+  field: 'Sport management and athlete development',
+  bio: 'I am a Swiss researcher in sport management. I study how decisions about selection, evaluation and access to training shape athlete development in elite sport, particularly in football.',
+  email: 'jeremy.torrent@ik.me',
+  portrait: null as { path: string; alt: string; width: number; height: number } | null,
+  cvPdf: null as string | null,
+  profiles: [
+    { label: 'ORCID', url: 'https://orcid.org/0000-0003-3545-5788' },
+    { label: 'Google Scholar', url: 'https://scholar.google.com/citations?user=k_xA1DcAAAAJ&hl=en' },
+    { label: 'ResearchGate', url: 'https://www.researchgate.net/profile/Jeremy-Torrent' },
+    { label: 'Web of Science', url: 'https://www.webofscience.com/wos/author/record/QSO-7333-2026' },
+    { label: 'LinkedIn', url: 'https://ch.linkedin.com/in/jeremy-torrent' },
+  ],
+};
+
+export const evidence = {
+  sage: 'https://journals.sagepub.com/editorial-board/SAN',
+  heArc: 'https://sad-pulm.he-arc.ch/contact/',
+  holys: 'https://centre-holys.ch/fr/politique-de-confidentialite',
+  thesis: 'https://libra.unine.ch/handle/20.500.14713/28876',
+};
+
+export const stom = {
+  name: 'Swiss Talent Opportunity Monitor',
+  url: 'https://swisstalentmonitor.ch/',
+  report: 'https://swisstalentmonitor.ch/volumes/founding-baseline-2025-26/',
+  description: 'STOM uses public records to track who receives development opportunities in Swiss football, from youth representative squads to senior competition.',
+};
+
+export const navigation = [
+  { label: 'Home', path: '/' },
+  { label: 'Research', path: '/research/' },
+  { label: 'Publications', path: '/publications/' },
+  { label: 'About', path: '/about/' },
+  { label: 'Contact', path: '/contact/' },
+];

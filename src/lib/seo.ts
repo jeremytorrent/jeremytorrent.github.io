@@ -1,0 +1,88 @@
+import { navigation, profile } from '../data/profile';
+import { displayAuthor, isoDate } from './publication';
+import type { Work } from './publication';
+
+export function pageGraph(
+  site: URL,
+  path: string,
+  title: string,
+  description: string,
+  kind: 'website' | 'profile' | 'page',
+  work?: Work,
+): Record<string, unknown> {
+  const url = new URL(path, site).href;
+  const personId = new URL('/#person', site).href;
+  const websiteId = new URL('/#website', site).href;
+  const graph: Record<string, unknown>[] = [];
+
+  if (kind === 'website' || kind === 'profile') {
+    graph.push({
+      '@type': 'Person',
+      '@id': personId,
+      name: profile.name,
+      url: site.href,
+      description: profile.bio,
+      image: profile.portrait ? new URL(profile.portrait.path, site).href : undefined,
+      sameAs: profile.profiles.map(({ url }) => url),
+    });
+  }
+
+  if (kind === 'website') {
+    graph.push({
+      '@type': 'WebSite',
+      '@id': websiteId,
+      url,
+      name: profile.name,
+      description,
+      inLanguage: 'en',
+      publisher: { '@id': personId },
+    });
+  } else {
+    const breadcrumbId = `${url}#breadcrumb`;
+    graph.push({
+      '@type': kind === 'profile' ? 'ProfilePage' : 'WebPage',
+      '@id': `${url}#page`,
+      url,
+      name: title,
+      description,
+      inLanguage: 'en',
+      isPartOf: { '@id': websiteId },
+      mainEntity: kind === 'profile' ? { '@id': personId } : work ? { '@id': `${url}#article` } : undefined,
+      breadcrumb: { '@id': breadcrumbId },
+    });
+    const section = work ? navigation.find((link) => link.path === '/publications/') : undefined;
+    const crumbs = [navigation[0], ...(section ? [section] : []), {
+      label: work?.title ?? navigation.find((link) => link.path === path)?.label ?? title, path,
+    }];
+    graph.push({
+      '@type': 'BreadcrumbList',
+      '@id': breadcrumbId,
+      itemListElement: crumbs.map((item, index) => ({
+        '@type': 'ListItem', position: index + 1, name: item.label, item: new URL(item.path, site).href,
+      })),
+    });
+  }
+
+  if (work) {
+    graph.push({
+      '@type': 'ScholarlyArticle',
+      '@id': `${url}#article`,
+      url,
+      headline: work.title,
+      description,
+      identifier: { '@type': 'PropertyValue', propertyID: 'DOI', value: work.doi },
+      sameAs: work.url,
+      datePublished: isoDate(work.published),
+      inLanguage: work.language ?? 'en',
+      author: work.authors.map((person) => ({
+        '@type': 'Person',
+        '@id': person.orcid === profile.orcid ? personId : undefined,
+        name: displayAuthor(person),
+        sameAs: person.orcid ? `https://orcid.org/${person.orcid}` : undefined,
+      })),
+      isPartOf: work.venue ? { '@type': 'Periodical', name: work.venue } : undefined,
+      mainEntityOfPage: { '@id': `${url}#page` },
+    });
+  }
+  return { '@context': 'https://schema.org', '@graph': graph };
+}

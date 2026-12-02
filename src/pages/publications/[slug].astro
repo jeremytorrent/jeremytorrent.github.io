@@ -1,0 +1,40 @@
+---
+import Base from '../../layouts/Base.astro';
+import { publicationPages } from '../../lib/publications';
+import { apaCitation } from '../../lib/citation';
+import { displayAuthor, displayDate, isoDate } from '../../lib/publication';
+
+export function getStaticPaths() {
+  return publicationPages.map(({ slug, ...entry }) => ({ params: { slug }, props: entry }));
+}
+
+type Props = Omit<(typeof publicationPages)[number], 'slug'>;
+const { work, description, note, topic, topicLabel } = Astro.props;
+---
+<Base title={`${work.title} | Jeremy Torrent`} description={description} work={work}>
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">Home</a><span aria-hidden="true">/</span><a href="/publications/">Publications</a>
+    <span aria-hidden="true">/</span><span aria-current="page">Research note</span>
+  </nav>
+  <article class="article-page">
+    <header class="page-intro">
+      <p class="kicker">{work.venue}</p>
+      <h1>{work.title}</h1>
+      <p class="article-authors">{work.authors.map(displayAuthor).join(', ')}</p>
+      {work.published && <time class="article-time" datetime={isoDate(work.published)}>{displayDate(work.published)}</time>}
+    </header>
+
+    <div class="article-content">
+      <div class="prose">
+        <h2>About the article</h2>
+        {note.map((paragraph) => <p>{paragraph}</p>)}
+        <p class="related"><a href={topic}>{topicLabel}</a></p>
+      </div>
+      <aside class="article-meta" aria-label="Article reference">
+        <h2>APA 7 reference</h2>
+        <div class="citation-text" set:html={apaCitation(work)} />
+        <p><a class="primary-link" href={work.url}>Read at the publisher</a></p>
+      </aside>
+    </div>
+  </article>
+</Base>

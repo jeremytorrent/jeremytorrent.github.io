@@ -1,0 +1,38 @@
+---
+import { apaCitation } from '../lib/citation';
+import { displayAuthor, displayDate, isoDate, typeLabels } from '../lib/publication';
+import { workPath } from '../lib/publications';
+import type { Work } from '../lib/publication';
+
+interface Props { work: Work; compact?: boolean }
+const { work, compact = false } = Astro.props;
+const Heading = compact ? 'h3' : 'h2';
+const internal = workPath(work);
+const citation = compact ? undefined : apaCitation(work);
+const meta = [work.venue, work.volume ? `Vol. ${work.volume}` : null, work.issue ? `No. ${work.issue}` : null,
+  work.articleNumber ? `Article ${work.articleNumber}` : work.pages && !work.advanceOnline ? `pp. ${work.pages.replaceAll('-', '–')}` : null,
+].filter(Boolean).join(' · ');
+const venue = compact ? work.venue ?? typeLabels[work.type] : meta || typeLabels[work.type];
+---
+
+<article class:list={['publication-entry', { 'publication-compact': compact }]} data-work-type={work.type}>
+  <div class="publication-date">
+    {work.published && <time datetime={isoDate(work.published)}>{displayDate(work.published, compact)}</time>}
+    {!compact && <span>{typeLabels[work.type]}</span>}
+  </div>
+  <div class="publication-body">
+    <Heading lang={work.language}><a href={internal ?? work.url}>{work.title}</a></Heading>
+    <p class="venue">{venue}</p>
+    {!compact && <>
+      <p class="authors">{work.authors.map(displayAuthor).join(', ')}</p>
+      <div class="publication-actions">
+        <a href={work.url}>{work.doi ? `DOI ${work.doi}` : 'Repository record'}</a>
+        {internal && <a href={internal}>Research note</a>}
+      </div>
+      {citation && <details class="citation">
+        <summary>APA 7 reference</summary>
+        <div class="citation-text" set:html={citation} />
+      </details>}
+    </>}
+  </div>
+</article>

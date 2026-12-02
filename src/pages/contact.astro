@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+import ProfileLinks from '../components/ProfileLinks.astro';
+import { profile } from '../data/profile';
+---
+<Base
+  title="Contact | Jeremy Torrent"
+  description="Contact Jeremy Torrent about research collaborations, Swiss football pathway data and professional enquiries in sport management."
+>
+  <div class="page-intro">
+    <h1>Contact</h1>
+    <p>For research collaborations, questions about my work or professional enquiries, you can reach me by email.</p>
+  </div>
+  <section class="section-row" aria-labelledby="email">
+    <div class="section-label"><h2 id="email">Email</h2></div>
+    <div class="prose"><p><a href={`mailto:${profile.email}`}>{profile.email}</a></p></div>
+  </section>
+  <section class="section-row" aria-labelledby="profiles">
+    <div class="section-label"><h2 id="profiles">Online profiles</h2></div>
+    <div><ProfileLinks /></div>
+  </section>
+</Base>

@@ -1,0 +1,41 @@
+{
+  "extraDois": [],
+  "exclude": [],
+  "corrections": {
+    "10.1016/j.resplu.2026.101400": { "published": [2026, 6, 29], "pages": null },
+    "10.3390/app16188951": {
+      "articleNumber": "8951",
+      "pages": null,
+      "citationTitle": "From stability to complexity: A systematic review of long-term divergence exponents in nonlinear gait analysis"
+    },
+    "10.64898/2025.12.18.695288": {
+      "venue": "bioRxiv",
+      "citationTitle": "From stability to complexity: A systematic review of long-term divergence exponents in nonlinear gait analysis"
+    },
+    "10.5281/zenodo.22172653": { "citationTitle": "Founding baseline 2025/26" },
+    "10.13140/rg.2.2.25048.51209": {
+      "type": "poster",
+      "venue": null,
+      "citationTitle": "\"Walking buddies\" for better health: Intergenerational walking partnerships to improve mobility and well-being"
+    }
+  },
+  "featured": [
+    "10.1080/16184742.2026.2709446",
+    "10.1080/24733938.2026.2728065",
+    "10.1080/13573322.2026.2697321"
+  ],
+  "manualWorks": [
+    {
+      "id": "unine-masters-thesis-2023",
+      "type": "thesis",
+      "title": "Pratiques des entraîneurs de football dans le cadre du discours de compétition : autoconfrontations en milieu amateur",
+      "authors": [{ "given": "Jeremy", "family": "Torrent", "orcid": "0000-0003-3545-5788" }],
+      "published": [2023, 6, 6],
+      "venue": "University of Neuchâtel",
+      "archive": "Libra",
+      "genre": "Master’s thesis",
+      "url": "https://libra.unine.ch/handle/20.500.14713/28876",
+      "language": "fr"
+    }
+  ]
+}

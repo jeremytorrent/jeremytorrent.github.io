@@ -1,0 +1,92 @@
+---
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/dm-sans/wght-italic.css';
+import '../styles/global.css';
+import { navigation, profile } from '../data/profile';
+import { pageGraph } from '../lib/seo';
+import { displayAuthor, isoDate } from '../lib/publication';
+import type { Work } from '../lib/publication';
+
+interface Props {
+  title: string;
+  description: string;
+  kind?: 'website' | 'profile' | 'page';
+  work?: Work;
+  noindex?: boolean;
+}
+
+const { title, description, kind = 'page', work, noindex } = Astro.props;
+const path = Astro.url.pathname;
+const site = Astro.site!;
+const canonical = new URL(path, site).href;
+const social = new URL('/social.png', site).href;
+const graph = JSON.stringify(pageGraph(site, path, title, description, kind, work))
+  .replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#faf9f5" />
+    <title>{title}</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content={work ? 'article' : kind === 'profile' ? 'profile' : 'website'} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={profile.name} />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:image" content={social} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Jeremy Torrent, sport management and athlete development" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {!noindex && <script type="application/ld+json" is:inline set:html={graph} />}
+    {work && (<>
+      <meta name="citation_title" content={work.title} />
+      {work.authors.map((author) => <meta name="citation_author" content={displayAuthor(author)} />)}
+      {work.published && <meta name="citation_publication_date" content={isoDate(work.published)?.replaceAll('-', '/')} />}
+      {work.venue && <meta name="citation_journal_title" content={work.venue} />}
+      {work.volume && <meta name="citation_volume" content={work.volume} />}
+      {work.issue && <meta name="citation_issue" content={work.issue} />}
+      {work.doi && <meta name="citation_doi" content={work.doi} />}
+    </>)}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="masthead">
+      <div class="frame masthead-inner">
+        <a class="wordmark" href="/">{profile.name}</a>
+        <nav aria-label="Main navigation">
+          {navigation.map(({ label, path: href }) => {
+            const exact = path === href;
+            return <a href={href} class:list={[{ active: exact || (href !== '/' && path.startsWith(href)) }]} aria-current={exact ? 'page' : undefined}>{label}</a>;
+          })}
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" class="frame">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="frame footer-inner">
+        <div>
+          <a class="wordmark" href="/">{profile.name}</a>
+          <p>Sport management <span aria-hidden="true">·</span> Switzerland</p>
+        </div>
+        <nav aria-label="Footer links">
+          <a href={profile.profiles[0].url} rel="me">ORCID</a>
+          <a href={profile.profiles[1].url} rel="me">Google Scholar</a>
+          <a href="/contact/">Contact</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

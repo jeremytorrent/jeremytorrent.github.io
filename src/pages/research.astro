@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import StomFeature from '../components/StomFeature.astro';
+import { stom } from '../data/profile';
+import { publications, workPath } from '../lib/publications';
+
+function publicationLinks(items: { doi: string; label: string }[]) {
+  return items.flatMap(({ doi, label }) => {
+    const work = publications.find((entry) => entry.doi === doi);
+    return work ? [{ path: workPath(work) ?? work.url, label }] : [];
+  });
+}
+
+const pathway = publicationLinks([{ doi: '10.1080/24733938.2026.2728065', label: 'Relative age in European men’s football' }]);
+const decisions = publicationLinks([
+  { doi: '10.1080/16184742.2026.2709446', label: 'Decision Architecture Quality' },
+  { doi: '10.1080/23750472.2026.2686976', label: 'Adaptive Capacity Index' },
+]);
+const learning = publicationLinks([
+  { doi: '10.1080/13573322.2026.2697321', label: 'Learning under constraint' },
+  { doi: '10.1080/13573322.2026.2681808', label: 'Epistemic authority in youth sport' },
+  { doi: '10.1080/13573322.2026.2741265', label: 'Video as a mediational ecology' },
+]);
+---
+<Base
+  title="Research | Jeremy Torrent"
+  description="Explore Jeremy Torrent’s research on talent development, decision architecture, sport pedagogy and developmental opportunities in Swiss football."
+>
+  <div class="page-intro">
+    <h1>Research</h1>
+    <p>I study how elite sport organisations decide who receives opportunities to develop and what evidence they use to revisit those decisions.</p>
+  </div>
+
+  <section class="section-row" id="pathways" aria-labelledby="pathways-title">
+    <div class="section-label">
+      <h2 id="pathways-title">Talent development and athlete pathways</h2>
+    </div>
+    <div class="prose">
+      <p>Selection decisions affect who enters a pathway and how much time athletes have to learn before the next selection. My work examines patterns of representation across youth and senior football, including how birth quarter relates to who appears in senior leagues.</p>
+      {pathway.map(({ path, label }) => <p><a href={path}>{label}</a></p>)}
+    </div>
+  </section>
+
+  <section class="section-row" id="decisions" aria-labelledby="decisions-title">
+    <div class="section-label">
+      <h2 id="decisions-title">Decision architecture and academy governance</h2>
+    </div>
+    <div class="prose">
+      <p>How an academy documents decisions, shares evidence and revisits judgments shapes its response to uncertainty. I develop frameworks for examining these arrangements and the conditions that help an academy adapt.</p>
+      {decisions.length > 0 && <ul class="text-links">
+        {decisions.map(({ path, label }) => <li><a href={path}>{label}</a></li>)}
+      </ul>}
+    </div>
+  </section>
+
+  <section class="section-row" id="learning" aria-labelledby="learning-title">
+    <div class="section-label">
+      <h2 id="learning-title">Learning and evidence in youth sport</h2>
+    </div>
+    <div class="prose">
+      <p>My work in sport pedagogy examines how the organisation of practice and feedback affects what athletes can learn. I also study whose judgments count as evidence in youth sport and how coaches use tools such as video to interpret what happens in practice.</p>
+      {learning.length > 0 && <ul class="text-links">
+        {learning.map(({ path, label }) => <li><a href={path}>{label}</a></li>)}
+      </ul>}
+    </div>
+  </section>
+
+  <div class="project-section">
+    <div class="prose">
+      <h2>Development opportunities in Swiss football</h2>
+      <p>{stom.description}</p>
+      <p>The first volume uses federation selection documents, Swiss birth records and senior playing-time data for the 2025/26 season. It provides a baseline for following which players receive opportunities across seasons.</p>
+      <p><a href={stom.url}>Visit the Swiss Talent Opportunity Monitor</a></p>
+    </div>
+    <StomFeature />
+  </div>
+</Base>

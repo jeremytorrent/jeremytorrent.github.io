@@ -1,0 +1,64 @@
+---
+import Base from '../../layouts/Base.astro';
+import PublicationEntry from '../../components/PublicationEntry.astro';
+import { publications } from '../../lib/publications';
+import { profile } from '../../data/profile';
+
+const journals = publications.filter((work) => work.type === 'journal-article').length;
+const preprints = publications.filter((work) => work.type === 'preprint').length;
+const filters = [
+  { key: 'all', label: 'All works', count: publications.length },
+  { key: 'journal-article', label: 'Journal articles', count: journals },
+  { key: 'preprint', label: 'Preprints', count: preprints },
+  { key: 'other', label: 'Other work', count: publications.length - journals - preprints },
+];
+---
+<Base
+  title="Publications | Jeremy Torrent"
+  description="Jeremy Torrent’s bibliography, including journal articles, preprints and research reports. Browse DOI links and APA 7 references."
+>
+  <div class="page-intro">
+    <h1>Publications</h1>
+    <p>Journal articles, preprints and other research outputs, ordered by publication date.</p>
+  </div>
+
+  <section aria-label="Bibliography" class="bibliography" data-bibliography>
+    <div class="bibliography-header">
+      <p class="work-count" aria-live="polite" data-work-count>{publications.length} works</p>
+      {filters.filter((filter) => filter.count > 0).length > 2 && (
+        <div class="filters" role="group" aria-label="Filter by publication type" data-filters hidden>
+          {filters.filter((filter) => filter.count > 0).map(({ key, label, count }) => (
+            <button type="button" data-filter={key} aria-pressed={key === 'all'}>{label} <span>{count}</span></button>
+          ))}
+        </div>
+      )}
+    </div>
+    {publications.map((work) => <PublicationEntry work={work} />)}
+  </section>
+  <p class="bibliography-source">Publication records are synchronised with <a href={profile.profiles[0].url}>ORCID</a> and <a href="https://www.crossref.org/">Crossref</a>.</p>
+</Base>
+
+<script>
+  const bibliography = document.querySelector<HTMLElement>('[data-bibliography]');
+  const filters = bibliography?.querySelector<HTMLElement>('[data-filters]');
+  const count = bibliography?.querySelector<HTMLElement>('[data-work-count]');
+
+  if (bibliography && filters && count) {
+    filters.hidden = false;
+    const controls = Array.from(filters.querySelectorAll<HTMLButtonElement>('[data-filter]'));
+    const works = Array.from(bibliography.querySelectorAll<HTMLElement>('[data-work-type]'));
+    for (const control of controls) {
+      control.addEventListener('click', () => {
+        const filter = control.dataset.filter;
+        for (const button of controls) button.setAttribute('aria-pressed', String(button === control));
+        for (const work of works) {
+          const type = work.dataset.workType;
+          const group = type === 'journal-article' || type === 'preprint' ? type : 'other';
+          work.hidden = filter !== 'all' && group !== filter;
+        }
+        const shown = works.filter((work) => !work.hidden).length;
+        count.textContent = `${shown} ${shown === 1 ? 'work' : 'works'}`;
+      });
+    }
+  }
+</script>

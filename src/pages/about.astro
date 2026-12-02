@@ -1,0 +1,67 @@
+---
+import Base from '../layouts/Base.astro';
+import ProfileLinks from '../components/ProfileLinks.astro';
+import { evidence, profile } from '../data/profile';
+---
+<Base
+  title="About | Jeremy Torrent"
+  description="Jeremy Torrent’s academic training, research and sport management experience, and Associate Editor role at the Journal of Sports Analytics."
+  kind="profile"
+>
+  <div class="page-intro">
+    <h1>About</h1>
+    <p>{profile.bio}</p>
+  </div>
+  <section class="section-row" id="curriculum-vitae" aria-labelledby="cv">
+    <div class="section-label">
+      <h2 id="cv">Curriculum vitae</h2>
+      {profile.cvPdf && <a href={profile.cvPdf}>Download CV (PDF)</a>}
+    </div>
+    <div class="cv-list">
+      <div>
+        <h3>Editorial work</h3>
+        <dl>
+          <div>
+            <dt>Associate Editor</dt>
+            <dd><a href={evidence.sage}>Journal of Sports Analytics</a></dd>
+          </div>
+        </dl>
+      </div>
+      <div>
+        <h3>Education</h3>
+        <dl>
+          <div>
+            <dt>Master’s degree in sport and learning sciences</dt>
+            <dd>University of Neuchâtel, 2023</dd>
+            <dd><a href={evidence.thesis}>Master’s thesis on competition talk by football coaches</a></dd>
+          </div>
+          <div>
+            <dt>Bachelor’s degree in sport and learning sciences</dt>
+            <dd>University of Neuchâtel, 2021</dd>
+          </div>
+        </dl>
+      </div>
+      <div>
+        <h3>Professional experience</h3>
+        <dl>
+          <div>
+            <dt>Scientific Collaborator</dt>
+            <dd><a href={evidence.heArc}>Haute École Arc Santé</a></dd>
+          </div>
+          <div>
+            <dt>General Manager</dt>
+            <dd><a href={evidence.holys}>Centre Holys</a>, 2021–2023</dd>
+          </div>
+          <div>
+            <dt>UEFA B coaching licence</dt>
+            <dd>Swiss Football Association</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+  <section class="section-row" aria-labelledby="online-profiles">
+    <div class="section-label"><h2 id="online-profiles">Online profiles</h2></div>
+    <div><ProfileLinks /></div>
+  </section>
+</Base>

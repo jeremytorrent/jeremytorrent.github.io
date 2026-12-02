@@ -1,0 +1,23 @@
+---
+import { stom } from '../data/profile';
+---
+<section class="stom-feature" id="stom" aria-labelledby="stom-title">
+  <p class="kicker">Swiss football · 2025/26</p>
+  <h2 id="stom-title">{stom.name}</h2>
+  <figure class="stom-figure">
+    <figcaption>Birth-quarter representation in the Swiss M15 standard pathway</figcaption>
+    <div class="stom-scale"><span>Expected (1.00×)</span></div>
+    <div class="stom-row">
+      <span>Jan–Mar</span>
+      <div class="stom-track" aria-hidden="true"><span style="width:83.2%"></span></div>
+      <strong>2.08×</strong>
+    </div>
+    <div class="stom-row">
+      <span>Oct–Dec</span>
+      <div class="stom-track" aria-hidden="true"><span style="width:11.2%"></span></div>
+      <strong>0.28×</strong>
+    </div>
+    <p class="stom-method">Observed relative to the Swiss birth distribution for the corresponding cohorts.</p>
+  </figure>
+  <a href={stom.report}>Read the 2025/26 report</a>
+</section>
