@@ -173,6 +173,7 @@ h2 { font-size: clamp(1.625rem, 2.7vw, 2.35rem); line-height: 1.09; letter-spaci
 .citation > .citation-text { margin-top: .5rem; padding: .8rem 1rem; background: var(--soft); max-width: 62ch; }
 
 .page-intro { padding-block: clamp(2.85rem, 5.5vw, 5.25rem) clamp(2rem, 4.6vw, 4rem); }
+.language-switch { display: inline-block; margin-top: .8rem; font-size: .9375rem; }
 .page-intro > p:not(.kicker) { max-width: 49ch; margin-top: 1.05rem; font-size: clamp(1.1rem, 2vw, 1.35rem); }
 .prose { max-width: 65ch; }
 .prose p + p, .prose p + ul { margin-top: .85rem; }

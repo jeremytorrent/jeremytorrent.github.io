@@ -3,7 +3,7 @@ import '@fontsource-variable/archivo/wght.css';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/dm-sans/wght-italic.css';
 import '../styles/global.css';
-import { navigation, profile } from '../data/profile';
+import { navigation, profile, profilePaths } from '../data/profile';
 import { pageGraph } from '../lib/seo';
 import { displayAuthor, isoDate } from '../lib/publication';
 import type { Work } from '../lib/publication';
@@ -14,19 +14,22 @@ interface Props {
   kind?: 'website' | 'profile' | 'page';
   work?: Work;
   noindex?: boolean;
+  language?: 'en' | 'fr';
 }
 
-const { title, description, kind = 'page', work, noindex } = Astro.props;
+const { title, description, kind = 'page', work, noindex, language = 'en' } = Astro.props;
 const path = Astro.url.pathname;
 const site = Astro.site!;
+const isFrench = language === 'fr';
+const isBilingualProfile = path === profilePaths.en || path === profilePaths.fr;
 const canonical = new URL(path, site).href;
 const social = new URL('/social.png', site).href;
-const graph = JSON.stringify(pageGraph(site, path, title, description, kind, work))
+const graph = JSON.stringify(pageGraph(site, path, title, description, kind, work, language))
   .replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={language}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -35,16 +38,21 @@ const graph = JSON.stringify(pageGraph(site, path, title, description, kind, wor
     <title>{title}</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {!noindex && isBilingualProfile && <>
+      <link rel="alternate" hreflang="en" href={new URL(profilePaths.en, site).href} />
+      <link rel="alternate" hreflang="fr" href={new URL(profilePaths.fr, site).href} />
+      <link rel="alternate" hreflang="x-default" href={new URL(profilePaths.en, site).href} />
+    </>}
     <meta property="og:type" content={work ? 'article' : kind === 'profile' ? 'profile' : 'website'} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content={profile.name} />
-    <meta property="og:locale" content="en_GB" />
+    <meta property="og:locale" content={isFrench ? 'fr_CH' : 'en_GB'} />
     <meta property="og:image" content={social} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Jeremy Torrent, sport management and athlete development" />
+    <meta property="og:image:alt" content={isFrench ? 'Jeremy Torrent, management du sport et développement des athlètes' : 'Jeremy Torrent, sport management and athlete development'} />
     <meta name="twitter:card" content="summary_large_image" />
     {!noindex && <script type="application/ld+json" is:inline set:html={graph} />}
     {work && (<>
@@ -58,14 +66,15 @@ const graph = JSON.stringify(pageGraph(site, path, title, description, kind, wor
     </>)}
   </head>
   <body>
-    <a class="skip-link" href="#main">Skip to main content</a>
+    <a class="skip-link" href="#main">{isFrench ? 'Aller au contenu principal' : 'Skip to main content'}</a>
     <header class="masthead">
       <div class="frame masthead-inner">
         <a class="wordmark" href="/">{profile.name}</a>
-        <nav aria-label="Main navigation">
-          {navigation.map(({ label, path: href }) => {
+        <nav aria-label={isFrench ? 'Navigation principale' : 'Main navigation'}>
+          {navigation.map(({ label, labelFr, path: destination }) => {
+            const href = isFrench && destination === profilePaths.en ? profilePaths.fr : destination;
             const exact = path === href;
-            return <a href={href} class:list={[{ active: exact || (href !== '/' && path.startsWith(href)) }]} aria-current={exact ? 'page' : undefined}>{label}</a>;
+            return <a href={href} hreflang={isFrench && href !== profilePaths.fr ? 'en' : undefined} class:list={[{ active: exact || (href !== '/' && path.startsWith(href)) }]} aria-current={exact ? 'page' : undefined}>{isFrench ? labelFr : label}</a>;
           })}
         </nav>
       </div>
@@ -79,12 +88,12 @@ const graph = JSON.stringify(pageGraph(site, path, title, description, kind, wor
       <div class="frame footer-inner">
         <div>
           <a class="wordmark" href="/">{profile.name}</a>
-          <p>Sport management <span aria-hidden="true">·</span> Switzerland</p>
+          <p>{isFrench ? 'Management du sport' : 'Sport management'} <span aria-hidden="true">·</span> {isFrench ? 'Suisse' : 'Switzerland'}</p>
         </div>
-        <nav aria-label="Footer links">
+        <nav aria-label={isFrench ? 'Liens de pied de page' : 'Footer links'}>
           <a href={profile.profiles[0].url} rel="me">ORCID</a>
           <a href={profile.profiles[1].url} rel="me">Google Scholar</a>
-          <a href="/contact/">Contact</a>
+          <a href="/contact/" hreflang={isFrench ? 'en' : undefined}>Contact</a>
         </nav>
       </div>
     </footer>

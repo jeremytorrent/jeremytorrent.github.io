@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const root = resolve('dist');
 const origin = 'https://jeremytorrent.com';
-const routes = ['/', '/research/', '/publications/', '/about/', '/contact/'];
+const routes = ['/', '/research/', '/publications/', '/about/', '/contact/', '/fr/'];
 const read = (relativePath) => readFileSync(resolve(root, relativePath), 'utf8');
 const htmlFiles = readdirSync(root, { recursive: true }).filter((file) => file.endsWith('.html'));
 
@@ -51,6 +51,23 @@ for (const file of htmlFiles) {
       assert(read(relative).includes(`id="${decodeURIComponent(hash.slice(1))}"`), `Broken anchor in ${file}: ${target}`);
     }
   }
+}
+
+for (const [file, language, switchPath] of [
+  ['about/index.html', 'en', '/fr/'],
+  ['fr/index.html', 'fr', '/about/'],
+]) {
+  const html = read(file);
+  assert(html.includes(`<html lang="${language}">`), `Incorrect HTML language: ${file}`);
+  for (const [hreflang, path] of [['en', '/about/'], ['fr', '/fr/'], ['x-default', '/about/']]) {
+    assert(html.includes(`rel="alternate" hreflang="${hreflang}" href="${origin}${path}"`),
+      `Missing alternate for ${hreflang}: ${file}`);
+  }
+  assert(html.includes(`class="language-switch" href="${switchPath}"`), `Missing language switch: ${file}`);
+  const { '@graph': graph } = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+  const profile = graph.find((entry) => entry['@type'] === 'ProfilePage');
+  assert.equal(profile?.inLanguage, language);
+  assert.equal(profile?.mainEntity?.['@id'], origin + '/#person');
 }
 
 const bibliography = read('publications/index.html');

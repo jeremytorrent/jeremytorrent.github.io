@@ -1,9 +1,9 @@
 ---
 import { profile } from '../data/profile';
-interface Props { labels?: string[] }
-const { labels } = Astro.props;
+interface Props { labels?: string[]; accessibleLabel?: string }
+const { labels, accessibleLabel = 'Online profiles' } = Astro.props;
 const links = labels ? profile.profiles.filter((link) => labels.includes(link.label)) : profile.profiles;
 ---
-<ul class="profile-links" aria-label="Online profiles">
+<ul class="profile-links" aria-label={accessibleLabel}>
   {links.map(({ label, url }) => <li><a href={url} rel="me">{label}</a></li>)}
 </ul>

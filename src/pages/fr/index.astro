@@ -1,0 +1,58 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProfileLinks from '../../components/ProfileLinks.astro';
+import PublicationEntry from '../../components/PublicationEntry.astro';
+import { evidence, profile, profilePaths, stom } from '../../data/profile';
+import { featuredPublications } from '../../lib/publications';
+---
+<Base
+  title="Jeremy Torrent | Chercheur en management du sport"
+  description="Jeremy Torrent, chercheur associé à la Haute École Arc Santé à Neuchâtel, étudie le développement des joueurs et les décisions de sélection dans le football."
+  kind="profile"
+  language="fr"
+>
+  <div class="page-intro">
+    <h1>Jeremy Torrent</h1>
+    <p>Je suis chercheur associé à la {profile.affiliation}, à Neuchâtel. Mes travaux en management du sport examinent les effets des décisions de sélection, d’évaluation et d’accès à l’entraînement sur le développement des joueurs dans le football de haut niveau.</p>
+    <a class="language-switch" href={profilePaths.en} lang="en" hreflang="en">English profile and CV</a>
+  </div>
+
+  <section class="section-row" aria-labelledby="recherche">
+    <div class="section-label"><h2 id="recherche">Recherche</h2></div>
+    <div class="prose">
+      <p>Mes travaux portent sur le développement des joueurs, la gouvernance des académies de football et les critères que les entraîneurs utilisent pour évaluer les jeunes joueurs. J’étudie aussi l’effet de l’âge relatif, c’est-à-dire les écarts de représentation selon le moment de naissance au sein d’une même catégorie d’âge.</p>
+      <p>Le <a href={stom.url}>{stom.name}</a> s’appuie sur des données publiques pour étudier l’accès aux filières de formation du football suisse. Le <a href={stom.report}>premier rapport</a> documente les sélections de jeunes et le temps de jeu au niveau senior.</p>
+    </div>
+  </section>
+
+  {featuredPublications.length > 0 && <section class="section-row" aria-labelledby="publications">
+    <div class="section-label">
+      <h2 id="publications">Publications choisies</h2>
+      <a href="/publications/" hreflang="en">Bibliographie complète (en anglais)</a>
+    </div>
+    <div>
+      {featuredPublications.map((work) => <PublicationEntry work={work} compact />)}
+    </div>
+  </section>}
+
+  <section class="section-row" aria-labelledby="edition">
+    <div class="section-label"><h2 id="edition">Fonctions éditoriales</h2></div>
+    <div class="cv-list">
+      <dl>
+        <div>
+          <dt>Rédacteur en chef</dt>
+          <dd><a href={stom.url}>Swiss Talent Monitor</a></dd>
+        </div>
+        <div>
+          <dt>Éditeur associé</dt>
+          <dd><a href={evidence.sage}>Journal of Sports Analytics</a></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section-row" aria-labelledby="profils">
+    <div class="section-label"><h2 id="profils">Profils en ligne</h2></div>
+    <div><ProfileLinks accessibleLabel="Profils en ligne" /></div>
+  </section>
+</Base>

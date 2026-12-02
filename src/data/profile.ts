@@ -29,10 +29,12 @@ export const stom = {
   description: 'STOM uses public records to track who receives development opportunities in Swiss football, from youth representative squads to senior competition.',
 };
 
+export const profilePaths = { en: '/about/', fr: '/fr/' } as const;
+
 export const navigation = [
-  { label: 'Home', path: '/' },
-  { label: 'Research', path: '/research/' },
-  { label: 'Publications', path: '/publications/' },
-  { label: 'About', path: '/about/' },
-  { label: 'Contact', path: '/contact/' },
+  { label: 'Home', labelFr: 'Accueil', path: '/' },
+  { label: 'Research', labelFr: 'Recherche', path: '/research/' },
+  { label: 'Publications', labelFr: 'Publications', path: '/publications/' },
+  { label: 'About', labelFr: 'À propos', path: profilePaths.en },
+  { label: 'Contact', labelFr: 'Contact', path: '/contact/' },
 ];
