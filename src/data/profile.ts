@@ -18,7 +18,6 @@ export const profile = {
 export const evidence = {
   sage: 'https://journals.sagepub.com/editorial-board/SAN',
   heArc: 'https://sad-pulm.he-arc.ch/contact/',
-  holys: 'https://centre-holys.ch/fr/politique-de-confidentialite',
   thesis: 'https://libra.unine.ch/handle/20.500.14713/28876',
 };
 
