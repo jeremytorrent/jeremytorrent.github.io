@@ -2,6 +2,8 @@ export const profile = {
   name: 'Jeremy Torrent',
   orcid: '0000-0003-3545-5788',
   field: 'Sport management and athlete development',
+  affiliation: 'Haute École Arc Santé',
+  role: 'Associate Researcher',
   bio: 'I am a Swiss researcher in sport management. I study how decisions about selection, evaluation and access to training shape athlete development in elite sport, particularly in football.',
   email: 'jeremy.torrent@ik.me',
   portrait: null as { path: string; alt: string; width: number; height: number } | null,

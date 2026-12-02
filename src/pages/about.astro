@@ -10,13 +10,13 @@ const unlistedReviews = reviewVenues.filter((venue) => !venue.title).reduce((tot
 const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspecified', count: unlistedReviews }] : [])];
 ---
 <Base
-  title="About | Jeremy Torrent"
-  description="Jeremy Torrent’s work at Haute École Arc and Centre Holys, academic training, coaching qualifications and peer reviews recorded on ORCID."
+  title="Jeremy Torrent | Researcher Profile and CV"
+  description="Jeremy Torrent is a Swiss researcher in sport management and athlete development at Haute École Arc Santé. See his CV, editorial work and coaching qualifications."
   kind="profile"
 >
   <div class="page-intro">
-    <h1>About</h1>
-    <p>{profile.bio}</p>
+    <h1>About {profile.name}</h1>
+    <p>I am a Swiss researcher in sport management and an associate researcher at {profile.affiliation} in Neuchâtel. I study how decisions about selection, evaluation and access to training shape athlete development in elite sport, particularly in football.</p>
   </div>
   <section class="section-row" id="curriculum-vitae" aria-labelledby="cv">
     <div class="section-label">
@@ -65,8 +65,8 @@ const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspe
         <h3>Professional experience</h3>
         <dl>
           <div>
-            <dt>Associate Researcher</dt>
-            <dd>Haute École Arc Santé (HE-Arc), 2026–present</dd>
+            <dt>{profile.role}</dt>
+            <dd>{profile.affiliation} (HE-Arc), 2026–present</dd>
           </div>
           <div>
             <dt>Scientific Collaborator</dt>

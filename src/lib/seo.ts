@@ -22,6 +22,9 @@ export function pageGraph(
       name: profile.name,
       url: site.href,
       description: profile.bio,
+      jobTitle: profile.role,
+      affiliation: { '@type': 'Organization', name: profile.affiliation },
+      identifier: { '@type': 'PropertyValue', propertyID: 'ORCID', value: profile.orcid },
       image: profile.portrait ? new URL(profile.portrait.path, site).href : undefined,
       sameAs: profile.profiles.map(({ url }) => url),
     });
@@ -74,12 +77,16 @@ export function pageGraph(
       sameAs: work.url,
       datePublished: isoDate(work.published),
       inLanguage: work.language ?? 'en',
-      author: work.authors.map((person) => ({
-        '@type': 'Person',
-        '@id': person.orcid === profile.orcid ? personId : undefined,
-        name: displayAuthor(person),
-        sameAs: person.orcid ? `https://orcid.org/${person.orcid}` : undefined,
-      })),
+      author: work.authors.map((person) => {
+        const isSiteAuthor = person.orcid === profile.orcid;
+        return {
+          '@type': 'Person',
+          '@id': isSiteAuthor ? personId : undefined,
+          name: displayAuthor(person),
+          url: isSiteAuthor ? new URL('/about/', site).href : undefined,
+          sameAs: person.orcid ? `https://orcid.org/${person.orcid}` : undefined,
+        };
+      }),
       isPartOf: work.venue ? { '@type': 'Periodical', name: work.venue } : undefined,
       mainEntityOfPage: { '@id': `${url}#page` },
     });
