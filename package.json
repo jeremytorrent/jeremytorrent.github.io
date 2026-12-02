@@ -13,11 +13,12 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "node --test scripts/*.test.ts",
-    "check:dist": "node scripts/check-dist.mjs"
+    "check:dist": "node scripts/check-dist.mjs",
+    "sync:peer-reviews": "node scripts/sync-peer-reviews.ts"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.0",
     "@fontsource-variable/dm-sans": "5.3.0",
-    "@fontsource/instrument-serif": "5.3.0",
     "astro": "7.4.14",
     "citeproc": "2.4.63",
     "sanitize-html": "2.17.4"

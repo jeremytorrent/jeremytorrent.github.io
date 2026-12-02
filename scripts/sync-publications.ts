@@ -1,3 +1,4 @@
+import { getJson } from './metadata-http.ts';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { profile } from '../src/data/profile.ts';
 import { normalizeDoi } from '../src/lib/publication.ts';
@@ -8,27 +9,6 @@ import type { CrossrefWork, DataCiteWork, OrcidWorks } from './publication-sourc
 const dataPath = new URL('../src/data/publications.json', import.meta.url);
 const configPath = new URL('../src/data/publications.config.json', import.meta.url);
 const crossref = 'https://api.crossref.org/works';
-const attemptLimit = 3;
-
-async function getJson<T>(url: string, allowMissing = false): Promise<T | undefined> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(url, {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': `JeremyTorrentPublications/1.0 (mailto:${profile.email})`,
-        },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (response.status === 404 && allowMissing) return undefined;
-      if (response.ok) return await response.json() as T;
-      throw new Error(`HTTP ${response.status} for ${url}`);
-    } catch (error) {
-      if (attempt === attemptLimit) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
-    }
-  }
-}
 
 async function worksFromCrossref(): Promise<Map<string, CrossrefWork>> {
   const records = new Map<string, CrossrefWork>();

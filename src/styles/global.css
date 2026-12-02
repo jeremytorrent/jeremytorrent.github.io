@@ -7,7 +7,7 @@
   --deep: #193d30;
   --rule: #d7dbd2;
   --soft: #eff1e9;
-  --display: 'Instrument Serif', Georgia, serif;
+  --display: 'Archivo Variable', 'DM Sans Variable', system-ui, sans-serif;
   --body: 'DM Sans Variable', system-ui, -apple-system, sans-serif;
   font-family: var(--body);
   color: var(--ink);
@@ -29,11 +29,11 @@ button { font: inherit; }
 h1, h2, h3, p, figure, dl, dd { margin: 0; }
 h1, h2, .publication-entry h3, .wordmark {
   font-family: var(--display);
-  font-weight: 400;
+  font-weight: 650;
   color: var(--ink);
 }
-h1 { font-size: clamp(3.75rem, 7.5vw, 7rem); line-height: .98; letter-spacing: -.019em; }
-h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.008em; }
+h1 { font-size: clamp(2.7rem, 6.3vw, 5.5rem); line-height: 1.02; letter-spacing: -.055em; }
+h2 { font-size: clamp(1.75rem, 3vw, 2.6rem); line-height: 1.09; letter-spacing: -.042em; }
 
 .frame { width: min(75rem, calc(100% - 2 * clamp(1.25rem, 5.25vw, 5.5rem))); margin-inline: auto; }
 .skip-link { position: absolute; top: .5rem; left: .5rem; z-index: 2; padding: .75rem; background: var(--paper); }
@@ -41,7 +41,7 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
 .masthead { border-bottom: 1px solid var(--rule); }
 .masthead-inner, .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
 .masthead-inner { min-height: 5rem; }
-.wordmark { font-size: 1.85rem; line-height: 1; text-decoration: none; }
+.wordmark { font-size: 1.5rem; font-weight: 750; letter-spacing: -.052em; line-height: 1; text-decoration: none; }
 .wordmark:hover { text-decoration: underline; text-underline-offset: .17em; }
 .masthead nav, .site-footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem clamp(.7rem, 2.9vw, 2.5rem); }
 .masthead nav a, .site-footer nav a {
@@ -65,7 +65,7 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
   gap: clamp(2rem, 6vw, 5.75rem);
   padding-block: clamp(3.25rem, 6vw, 6rem);
 }
-.hero h1 { margin: 1rem 0 1.3rem; font-size: clamp(4.875rem, 8.3vw, 8.1rem); }
+.hero h1 { margin: 1rem 0 1.3rem; font-size: clamp(3.75rem, 6.7vw, 6.1rem); font-weight: 760; }
 .hero-bio { max-width: 35rem; font-size: clamp(1.1rem, 1.7vw, 1.35rem); line-height: 1.55; }
 .kicker {
   color: var(--accent);
@@ -111,7 +111,7 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
 .stom-feature h2, .stom-feature a { color: #fbfbf3; }
 .stom-feature :focus-visible { outline-color: #d0e5cb; }
 .stom-feature .kicker { color: #c2d9c3; }
-.stom-feature h2 { margin-top: .55rem; max-width: 14ch; font-size: clamp(2.35rem, 3.6vw, 3.3rem); }
+.stom-feature h2 { margin-top: .55rem; max-width: 16ch; font-size: clamp(1.9rem, 3vw, 2.7rem); text-wrap: balance; }
 .stom-figure { margin-top: 1.4rem; }
 .stom-figure figcaption { font-size: .95rem; line-height: 1.43; max-width: 26ch; }
 .stom-scale, .stom-row {
@@ -155,11 +155,11 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
   padding-block: 1.7rem;
   border-top: 1px solid var(--rule);
 }
-.publication-entry :is(h2, h3) { font-size: clamp(1.6rem, 3.15vw, 2.4rem); line-height: 1.12; max-width: 34ch; }
+.publication-entry :is(h2, h3) { font-size: clamp(1.4rem, 2.55vw, 2rem); line-height: 1.17; letter-spacing: -.032em; max-width: 34ch; }
 .publication-entry :is(h2, h3) a { color: var(--ink); text-decoration: none; }
 .publication-entry :is(h2, h3) a:hover { color: var(--accent); text-decoration: underline; }
 .publication-compact { grid-template-columns: 3rem minmax(0, 1fr); padding-block: 1.2rem; gap: 1.15rem; }
-.publication-compact h3 { font-size: clamp(1.55rem, 2.55vw, 2rem); max-width: 40ch; }
+.publication-compact h3 { font-size: clamp(1.3rem, 2.1vw, 1.75rem); max-width: 40ch; }
 .publication-date { padding-top: .25rem; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .publication-date span { display: block; margin-top: .45rem; font-size: .82rem; }
 .venue { margin-top: .45rem; color: var(--muted); font-size: .95rem; }
@@ -191,7 +191,7 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
 .breadcrumbs { display: flex; flex-wrap: wrap; gap: .65rem; font-size: .875rem; margin-top: 1.5rem; color: var(--muted); }
 .article-page .page-intro { padding-top: clamp(1.9rem, 4vw, 3.8rem); }
 .article-page .kicker { margin-bottom: .9rem; }
-.article-page h1 { font-size: clamp(2.9rem, 5.6vw, 5.6rem); max-width: 23ch; line-height: 1.02; }
+.article-page h1 { font-size: clamp(2.1rem, 4.7vw, 4.3rem); max-width: 26ch; line-height: 1.07; }
 .article-page .page-intro .article-authors { margin-top: 1.35rem; }
 .article-time { display: block; margin-top: .2rem; font-size: .95rem; color: var(--muted); }
 .article-content { grid-template-columns: 1.55fr 1fr; gap: clamp(2rem, 5vw, 4rem); }
@@ -204,14 +204,20 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
 .cv-list dl > div { padding: .65rem 0; border-top: 1px solid var(--rule); }
 .cv-list dt { font-weight: 650; }
 .cv-list dd { color: var(--muted); }
+.qualifications { list-style: none; margin: 0; padding: 0; }
+.qualifications li { border-top: 1px solid var(--rule); padding: .65rem 0; font-weight: 650; }
+.qualifications span { font-weight: 400; color: var(--muted); }
+.review-source { color: var(--muted); font-size: .9375rem; margin-bottom: .85rem; }
+.review-list > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1rem; }
+.review-list dd { font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .site-footer { background: var(--soft); border-top: 1px solid var(--rule); }
 .footer-inner { padding-block: 1.7rem; }
-.footer-inner .wordmark { font-size: 1.6rem; }
+.footer-inner .wordmark { font-size: 1.25rem; }
 .footer-inner p { font-size: .875rem; color: var(--muted); margin-top: .3rem; }
 
 @media (max-width: 57rem) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 1.6rem; }
-  .hero h1 { font-size: clamp(4rem, 9.9vw, 6rem); }
+  .hero h1 { font-size: clamp(3.1rem, 5.8vw, 4rem); }
   .section-row { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); }
 }
 
@@ -221,7 +227,7 @@ h2 { font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.04; letter-spacing: -.0
   .masthead nav a { font-size: .875rem; }
   .hero, .section-row, .project-section, .article-content { grid-template-columns: minmax(0, 1fr); }
   .hero { gap: 2rem; }
-  .hero h1 { font-size: clamp(3.85rem, 13.6vw, 6rem); margin-top: .7rem; }
+  .hero h1 { font-size: clamp(2.65rem, 10.55vw, 4.55rem); margin-top: .7rem; }
   .hero-actions { gap: .65rem .75rem; margin-block: 1.25rem 1.1rem; }
   .stom-feature { max-width: 29rem; }
   .portrait { justify-self: start; }

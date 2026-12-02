@@ -2,10 +2,16 @@
 import Base from '../layouts/Base.astro';
 import ProfileLinks from '../components/ProfileLinks.astro';
 import { evidence, profile } from '../data/profile';
+import reviewVenues from '../data/peer-reviews.json';
+
+const totalReviews = reviewVenues.reduce((total, venue) => total + venue.count, 0);
+const namedVenues = reviewVenues.filter((venue) => venue.title);
+const unlistedReviews = reviewVenues.filter((venue) => !venue.title).reduce((total, venue) => total + venue.count, 0);
+const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspecified', count: unlistedReviews }] : [])];
 ---
 <Base
   title="About | Jeremy Torrent"
-  description="Jeremy Torrent’s academic training, research and sport management experience, and Associate Editor role at the Journal of Sports Analytics."
+  description="Jeremy Torrent’s work at Haute École Arc and Centre Holys, academic training, coaching qualifications and peer reviews recorded on ORCID."
   kind="profile"
 >
   <div class="page-intro">
@@ -27,9 +33,23 @@ import { evidence, profile } from '../data/profile';
           </div>
         </dl>
       </div>
+      <div id="peer-review">
+        <h3>Ad-hoc reviewer</h3>
+        <p class="review-source">{totalReviews} public {totalReviews === 1 ? 'review' : 'reviews'} recorded on <a href={profile.profiles[0].url + '#peer-review'}>ORCID</a>.</p>
+        {reviewRows.length > 0 && <dl class="review-list">
+          {reviewRows.map((venue) => <div>
+            <dt>{venue.title}</dt>
+            <dd>{venue.count} {venue.count === 1 ? 'review' : 'reviews'}</dd>
+          </div>)}
+        </dl>}
+      </div>
       <div>
         <h3>Education</h3>
         <dl>
+          <div>
+            <dt>Master of Business Administration (MBA)</dt>
+            <dd>University of the People, in progress since 2025</dd>
+          </div>
           <div>
             <dt>Master’s degree in sport and learning sciences</dt>
             <dd>University of Neuchâtel, 2023</dd>
@@ -45,18 +65,29 @@ import { evidence, profile } from '../data/profile';
         <h3>Professional experience</h3>
         <dl>
           <div>
+            <dt>Associate Researcher</dt>
+            <dd>Haute École Arc Santé (HE-Arc), 2026–present</dd>
+          </div>
+          <div>
             <dt>Scientific Collaborator</dt>
-            <dd><a href={evidence.heArc}>Haute École Arc Santé</a></dd>
+            <dd><a href={evidence.heArc}>Haute École Arc Santé</a>, 2023–2026</dd>
           </div>
           <div>
             <dt>General Manager</dt>
             <dd><a href={evidence.holys}>Centre Holys</a>, 2021–2023</dd>
           </div>
           <div>
-            <dt>UEFA B coaching licence</dt>
-            <dd>Swiss Football Association</dd>
+            <dt>Head of Performance and Methodology</dt>
+            <dd>Centre Holys, 2018–2021</dd>
           </div>
         </dl>
+      </div>
+      <div>
+        <h3>Coaching qualifications</h3>
+        <ul class="qualifications">
+          <li>UEFA B Youth</li>
+          <li>UEFA B coaching licence <span>(Swiss Football Association)</span></li>
+        </ul>
       </div>
     </div>
   </section>

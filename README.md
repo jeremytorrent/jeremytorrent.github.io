@@ -56,6 +56,10 @@ Le workflow conserve la dernière version valide des notices qu’il n’arrive 
 
 Les fichiers dans `vendor/csl/` conservent les mentions de licence des dépôts [CSL Styles](https://github.com/citation-style-language/styles) et [CSL Locales](https://github.com/citation-style-language/locales). Les références sont calculées à la compilation avec citeproc-js. Le navigateur ne contacte aucune API de publications.
 
+## Évaluations par les pairs
+
+Le workflow actualise aussi la rubrique « Ad-hoc reviewer » chaque jour. Pour la mettre à jour en local, exécuter `npm run sync:peer-reviews`. Le script compte chaque évaluation publique du dossier ORCID une seule fois, même si plusieurs organismes l’ont attestée. Il retient le rôle de reviewer et utilise les ISSN pour retrouver les titres de revues dans Crossref. Seuls les effectifs par revue sont publiés. Une révision retirée du dossier public disparaît après la prochaine synchronisation réussie. Si ORCID est indisponible, le site conserve les données de `src/data/peer-reviews.json`.
+
 ## Publier sur GitHub Pages
 
 Dans les [réglages Pages du dépôt](https://github.com/jeremytorrent/jeremytorrent.github.io/settings/pages), choisir **GitHub Actions** comme source. Le workflow compile le site, publie l’artefact et indique l’adresse du déploiement. [Documentation GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
