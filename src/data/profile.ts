@@ -4,7 +4,7 @@ export const profile = {
   field: 'Sport management and governance',
   affiliation: 'Haute École Arc Santé',
   role: 'Associate Researcher',
-  bio: 'I am a Swiss sport management researcher. I study how sport organisations make decisions and distribute opportunities, with a focus on the governance of elite football academies.',
+  bio: 'I am a Swiss researcher in sport management and governance. I study how sport organisations make decisions and allocate opportunities under uncertainty.',
   email: 'jeremy.torrent@ik.me',
   portrait: {
     path: '/jeremy-torrent-portrait.webp',
