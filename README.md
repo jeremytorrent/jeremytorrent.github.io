@@ -50,7 +50,7 @@ Dans `src/data/publications.config.json` :
 
 Le champ `citationTitle` permet d’ajuster la casse du titre pour l’APA en gardant intact le titre affiché. Les corrections actuelles documentent notamment la pagination d’Applied Sciences, les titres déposés en casse anglaise de titre et la date de mise en ligne de l’article de Resuscitation Plus ([PubMed](https://pubmed.ncbi.nlm.nih.gov/?term=10.1016%2Fj.resplu.2026.101400)).
 
-Pour lancer l’actualisation en local, exécuter `npm run sync:publications`. Le workflow **Sync publications and deploy** s’exécute lors d’un push sur `main`, chaque jour à 04 h 17 UTC et à la demande dans **Actions → Sync publications and deploy → Run workflow → main**. Aucun secret API n’est nécessaire.
+Pour lancer l’actualisation en local, exécuter `npm run sync:publications`. Le workflow **Sync publications and deploy** s’exécute lors d’un push sur `main`, toutes les six heures (04 h 17, 10 h 17, 16 h 17 et 22 h 17 UTC) et à la demande dans **Actions → Sync publications and deploy → Run workflow → main**. Aucun secret API n’est nécessaire.
 
 Le workflow conserve la dernière version valide des notices qu’il n’arrive pas à actualiser et enregistre une nouvelle version de `src/data/publications.json` seulement si des métadonnées ont changé et que la compilation et les vérifications réussissent. Utiliser `exclude` pour retirer définitivement un DOI déjà présent dans la version validée. GitHub peut désactiver le déclenchement planifié d’un dépôt public après 60 jours d’inactivité. Pour le réactiver, ouvrir le workflow dans Actions et choisir **Enable workflow**. [Documentation GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
 
@@ -58,7 +58,7 @@ Les fichiers dans `vendor/csl/` conservent les mentions de licence des dépôts 
 
 ## Évaluations par les pairs
 
-Le workflow actualise aussi la rubrique « Ad-hoc reviewer » chaque jour. Pour la mettre à jour en local, exécuter `npm run sync:peer-reviews`. Le script compte chaque évaluation publique du dossier ORCID une seule fois, même si plusieurs organismes l’ont attestée. Il retient le rôle de reviewer et utilise les ISSN pour retrouver les titres de revues dans Crossref. Seuls les effectifs par revue sont publiés. Une révision retirée du dossier public disparaît après la prochaine synchronisation réussie. Si ORCID est indisponible, le site conserve les données de `src/data/peer-reviews.json`.
+Le workflow actualise aussi la rubrique « Ad-hoc reviewer » lors de chaque exécution. Pour la mettre à jour en local, exécuter `npm run sync:peer-reviews`. Le script compte chaque évaluation publique du dossier ORCID une seule fois, même si plusieurs organismes l’ont attestée. Il retient le rôle de reviewer et utilise les ISSN pour retrouver les titres de revues dans Crossref. Seuls les effectifs par revue sont publiés. Une révision retirée du dossier public disparaît après la prochaine synchronisation réussie. Si ORCID est indisponible, le site conserve les données de `src/data/peer-reviews.json`.
 
 ## Publier sur GitHub Pages
 
