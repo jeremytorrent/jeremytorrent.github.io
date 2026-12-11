@@ -17,7 +17,7 @@
     "sync:peer-reviews": "node scripts/sync-peer-reviews.ts"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "5.3.0",
+    "@fontsource-variable/archivo": "5.3.1",
     "@fontsource-variable/dm-sans": "5.3.0",
     "astro": "7.5.0",
     "citeproc": "2.4.63",
