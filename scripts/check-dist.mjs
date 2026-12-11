@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -13,12 +14,24 @@ const sitemap = read('sitemap.xml');
 const indexed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 assert.equal(indexed.length, new Set(indexed).size, 'Duplicate sitemap URL');
 assert.equal(indexed.length, htmlFiles.length - 1, 'Every public page appears in the sitemap');
+for (const [, date] of sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) {
+  assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+  assert(date <= new Date().toISOString().slice(0, 10), `Future sitemap date: ${date}`);
+}
 assert.match(read('robots.txt'), /Sitemap: https:\/\/jeremytorrent\.com\/sitemap\.xml/);
 
 const titles = new Set();
 const descriptions = new Set();
 for (const file of htmlFiles) {
   const html = read(file);
+  const csp = html.match(/<meta http-equiv="content-security-policy" content="([^"]+)">/i)?.[1];
+  assert(csp?.includes("default-src 'self'") && csp.includes("object-src 'none'"), `Missing CSP: ${file}`);
+  assert(!csp.includes("'unsafe-inline'"), `Unsafe inline sources allowed: ${file}`);
+  assert(!/<[^<>]+\sstyle="/.test(html), `Inline style blocked by CSP: ${file}`);
+  for (const [, script] of html.matchAll(/<script type="module">([^<]+)<\/script>/g)) {
+    const hash = createHash('sha256').update(script).digest('base64');
+    assert(csp.includes(`'sha256-${hash}'`), `Inline module blocked by CSP: ${file}`);
+  }
   if (file === '404.html') {
     assert.match(html, /name="robots" content="noindex"/);
     continue;

@@ -2,10 +2,12 @@ export const publicationNotes = [
   {
     doi: '10.1080/16184742.2026.2709446',
     slug: 'decision-architecture-quality',
+    lastModified: '2026-12-11',
     description: 'A framework for evaluating how elite sport organisations make and revisit decisions about athlete development under uncertainty.',
     note: [
       'The paper proposes decision architecture quality as a way to examine the structures behind development decisions in elite sport. The framework asks how an organisation handles uncertainty, learns from decisions and revises them as new evidence becomes available.',
       'An academy can use the framework to ask how a release decision is documented, when it can be reconsidered and what evidence the next decision-maker will have. Those questions concern the design of the decision process itself.',
+      'Suppose a regional sports organisation can fund one additional training block. The committee could record who would gain access under each option, what it knows about the barriers to taking part and what remains uncertain. It could then set a review date and agree in advance which evidence about actual take-up would lead it to revise the allocation.',
     ],
     topic: '/research/#decisions',
     topicLabel: 'Decision architecture and academy governance',

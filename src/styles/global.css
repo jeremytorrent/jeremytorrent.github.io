@@ -137,6 +137,8 @@ h2 { font-size: clamp(1.625rem, 2.7vw, 2.35rem); line-height: 1.09; letter-spaci
 .stom-track { height: .8rem; background: #36594a; position: relative; }
 .stom-track::after { content: ''; position: absolute; left: 40%; top: -.2rem; bottom: -.2rem; border-left: 1px dashed #f6f8ed; }
 .stom-track span { display: block; height: 100%; background: #acc9ac; }
+.stom-jan-mar { width: 83.2%; }
+.stom-oct-dec { width: 11.2%; }
 .stom-method { margin-block: .65rem 1.05rem; color: #d2e1d1; font-size: .8125rem; line-height: 1.4; }
 .stom-feature > a { align-self: start; font-weight: 650; font-size: .9375rem; }
 
