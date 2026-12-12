@@ -88,6 +88,15 @@ for (const [file, language, switchPath] of [
   for (const name of ['Aopik Xamax', 'Oxford Executive Leadership Programme', language === 'fr' ? 'Entraîneur principal de football' : 'Head Coach (Football)', '2020–2026']) {
     assert(html.includes(name), `Missing career entry: ${name} in ${file}`);
   }
+  const affiliation = language === 'fr'
+    ? 'HE-Arc, HES-SO Haute école spécialisée de Suisse occidentale'
+    : 'HE-Arc, HES-SO University of Applied Sciences and Arts Western Switzerland';
+  assert(html.includes(`<dd>${affiliation}, ${language === 'fr' ? 'depuis 2026' : '2026–present'}</dd>`), `Incorrect current affiliation: ${file}`);
+  assert(html.includes(`<dd>${affiliation}, 2023–2026</dd>`), `Inconsistent prior affiliation: ${file}`);
+  assert(html.includes('<dt>Oxford Executive Leadership Programme</dt>'), `Oxford title must be plain text: ${file}`);
+  assert(!html.includes('oxford-executive-leadership-programme'), `Oxford link still present: ${file}`);
+  assert(!html.includes('Board-level responsibility for a competitive esports initiative') && !html.includes('Au sein du conseil, j’étais chargé'), `Aopik description still present: ${file}`);
+  assert(!html.includes('Haute École Arc Santé'), `Old affiliation still present: ${file}`);
   for (const name of ['IUMMI', 'TORRENT Investments', 'AFF-FFV']) {
     assert(!html.includes(name), `Removed career entry: ${name} still present in ${file}`);
   }

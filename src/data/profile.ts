@@ -1,10 +1,14 @@
+const affiliation = 'HE-Arc, HES-SO University of Applied Sciences and Arts Western Switzerland';
+const affiliationFr = 'HE-Arc, HES-SO Haute école spécialisée de Suisse occidentale';
+
 export const profile = {
   name: 'Jeremy Torrent',
   orcid: '0000-0003-3545-5788',
   field: 'Sport management and governance',
-  affiliation: 'Haute École Arc Santé',
+  affiliation,
+  affiliationFr,
   role: 'Associate Researcher',
-  bio: 'I am a Swiss researcher in sport management and governance and an associate researcher at Haute École Arc Santé in Neuchâtel. I study how sport organisations make decisions and allocate opportunities under uncertainty.',
+  bio: `I am a Swiss researcher in sport management and governance and an associate researcher at ${affiliation} (Neuchâtel). I study how sport organisations make decisions and allocate opportunities under uncertainty.`,
   email: 'jeremy.torrent@ik.me',
   portrait: {
     path: '/jeremy-torrent-portrait.webp',
@@ -26,7 +30,6 @@ export const profile = {
 export const evidence = {
   sage: 'https://journals.sagepub.com/editorial-board/SAN',
   thesis: 'https://libra.unine.ch/handle/20.500.14713/28876',
-  oxford: 'https://www.sbs.ox.ac.uk/programmes/online-learning/oxford-executive-leadership-programme',
 };
 
 export const stom = {
