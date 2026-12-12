@@ -85,8 +85,11 @@ for (const [file, language, switchPath] of [
   for (const credential of person.hasCredential) {
     assert(html.includes(credential.name), `Missing visible credential: ${credential.name} in ${file}`);
   }
-  for (const name of ['Aopik Xamax', 'Oxford Executive Leadership Programme', 'IUMMI']) {
+  for (const name of ['Aopik Xamax', 'Oxford Executive Leadership Programme', language === 'fr' ? 'Entraîneur principal de football' : 'Head Coach (Football)', '2020–2026']) {
     assert(html.includes(name), `Missing career entry: ${name} in ${file}`);
+  }
+  for (const name of ['IUMMI', 'TORRENT Investments', 'AFF-FFV']) {
+    assert(!html.includes(name), `Removed career entry: ${name} still present in ${file}`);
   }
 }
 
