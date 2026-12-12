@@ -23,7 +23,8 @@ npm run check:dist
 | Modification | Fichier |
 | --- | --- |
 | Biographie courte, adresse professionnelle, profils | `src/data/profile.ts` |
-| Parcours, qualifications et CV en ligne | `src/pages/about.astro` |
+| Parcours et qualifications en anglais et en français | `src/components/Career.astro` |
+| Fonctions éditoriales et CV en ligne | `src/pages/about.astro`, `src/pages/fr/index.astro` |
 | Axes de recherche | `src/pages/research.astro` |
 | Sélection à l’accueil et corrections de la bibliographie | `src/data/publications.config.json` |
 | Notes originales des pages de publication | `src/data/publication-notes.ts` |

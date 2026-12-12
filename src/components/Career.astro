@@ -1,0 +1,103 @@
+---
+import { evidence, profile } from '../data/profile';
+
+interface Props {
+  language?: 'en' | 'fr';
+}
+
+const { language = 'en' } = Astro.props;
+const fr = language === 'fr';
+---
+
+<div>
+  <h3 id="governance">{fr ? 'Gouvernance' : 'Board experience'}</h3>
+  <dl>
+    <div>
+      <dt>{fr ? 'Membre du conseil (Board Member)' : 'Board Member'}</dt>
+      <dd>Aopik Xamax, {fr ? 'janvier 2023 à janvier 2024' : 'January 2023 to January 2024'}</dd>
+      <dd>{fr
+        ? 'Au sein du conseil, j’étais chargé du développement d’un projet d’esport compétitif rattaché au football professionnel. J’ai défini sa gouvernance, son organisation, ses parcours de développement, la structure des parties prenantes et ses processus opérationnels.'
+        : 'Board-level responsibility for a competitive esports initiative linked to professional football. I designed its governance and organisational model, development pathways, stakeholder structure and operating processes.'}</dd>
+    </div>
+  </dl>
+</div>
+
+<div>
+  <h3 id="education">{fr ? 'Formation' : 'Education'}</h3>
+  <dl>
+    <div>
+      <dt>Master of Business Administration (MBA)</dt>
+      <dd>University of the People, {fr ? 'en cours depuis 2025' : 'in progress since 2025'}</dd>
+    </div>
+    <div>
+      <dt><a href={evidence.oxford}>Oxford Executive Leadership Programme</a></dt>
+      <dd>Saïd Business School, University of Oxford, 2024–2025</dd>
+      <dd>{fr ? 'Formation exécutive, certificat de réussite avec distinction (First class distinction)' : 'Executive education, certificate of completion with First class distinction'}</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Master en sciences du sport et de l’apprentissage' : 'Master’s degree in sport and learning sciences'}</dt>
+      <dd>{fr ? 'Université de Neuchâtel' : 'University of Neuchâtel'}, 2023</dd>
+      <dd><a href={evidence.thesis}>{fr ? 'Mémoire de master sur les discours des entraîneurs de football en compétition' : 'Master’s thesis on competition talk by football coaches'}</a></dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Bachelor en sciences du sport et de l’apprentissage' : 'Bachelor’s degree in sport and learning sciences'}</dt>
+      <dd>{fr ? 'Université de Neuchâtel' : 'University of Neuchâtel'}, 2021</dd>
+    </div>
+  </dl>
+</div>
+
+<div>
+  <h3 id="experience">{fr ? 'Expérience professionnelle' : 'Professional experience'}</h3>
+  <dl>
+    <div>
+      <dt>{fr ? 'Chercheur associé' : profile.role}</dt>
+      <dd>{profile.affiliation} (HE-Arc), {fr ? 'depuis 2026' : '2026–present'}</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Fondateur et directeur général' : 'Founder and CEO'}</dt>
+      <dd>IUMMI, {fr ? 'depuis août 2025' : 'August 2025–present'}</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Entraîneur principal FE-14' : 'FE-14 Head Coach'}</dt>
+      <dd>AFF-FFV, 2025–2026</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Responsable des opérations stratégiques' : 'Strategic Operations Manager'}</dt>
+      <dd>TORRENT Investments, {fr ? 'janvier 2024 à juillet 2025' : 'January 2024 to July 2025'}</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Collaborateur scientifique' : 'Scientific Collaborator'}</dt>
+      <dd>Haute École Arc Santé, 2023–2026</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Directeur général' : 'General Manager'}</dt>
+      <dd>Centre Holys, 2021–2023</dd>
+    </div>
+    <div>
+      <dt>{fr ? 'Responsable de la performance et de la méthodologie' : 'Head of Performance and Methodology'}</dt>
+      <dd>Centre Holys, 2018–2021</dd>
+    </div>
+  </dl>
+</div>
+
+<div>
+  <h3 id="certifications">{fr ? 'Certifications professionnelles' : 'Professional certifications'}</h3>
+  <dl>
+    <div>
+      <dt>Lean Six Sigma Black Belt (ICBB)</dt>
+      <dd>The Council for Six Sigma Certification (CSSC), {fr ? 'mai 2026' : 'May 2026'}</dd>
+    </div>
+    <div>
+      <dt>Professional Agile Leadership™ I (PAL I)</dt>
+      <dd>Scrum.org, {fr ? 'mai 2026' : 'May 2026'}</dd>
+    </div>
+  </dl>
+</div>
+
+<div>
+  <h3 id="coaching">{fr ? 'Qualifications d’entraîneur' : 'Coaching qualifications'}</h3>
+  <ul class="qualifications">
+    <li>UEFA B Youth</li>
+    <li>{fr ? 'Licence UEFA B' : 'UEFA B coaching licence'} <span>({fr ? 'Association suisse de football' : 'Swiss Football Association'})</span></li>
+  </ul>
+</div>

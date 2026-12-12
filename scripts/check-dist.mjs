@@ -81,6 +81,13 @@ for (const [file, language, switchPath] of [
   const profile = graph.find((entry) => entry['@type'] === 'ProfilePage');
   assert.equal(profile?.inLanguage, language);
   assert.equal(profile?.mainEntity?.['@id'], origin + '/#person');
+  const person = graph.find((entry) => entry['@type'] === 'Person');
+  for (const credential of person.hasCredential) {
+    assert(html.includes(credential.name), `Missing visible credential: ${credential.name} in ${file}`);
+  }
+  for (const name of ['Aopik Xamax', 'Oxford Executive Leadership Programme', 'IUMMI']) {
+    assert(html.includes(name), `Missing career entry: ${name} in ${file}`);
+  }
 }
 
 const bibliography = read('publications/index.html');

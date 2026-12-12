@@ -29,6 +29,21 @@ export function pageGraph(
       identifier: { '@type': 'PropertyValue', propertyID: 'ORCID', value: profile.orcid },
       image: new URL(profile.portrait.path, site).href,
       sameAs: profile.profiles.map(({ url }) => url),
+      knowsAbout: isFrench ? ['Management du sport', 'Gouvernance du sport'] : ['Sport management', 'Sport governance'],
+      alumniOf: { '@type': 'CollegeOrUniversity', name: 'University of Neuchâtel' },
+      ...(kind === 'profile' ? {
+        hasCredential: [{
+          '@type': 'EducationalOccupationalCredential',
+          name: 'Oxford Executive Leadership Programme',
+          credentialCategory: 'Executive education certificate',
+        }, {
+          '@type': 'EducationalOccupationalCredential',
+          name: 'Lean Six Sigma Black Belt (ICBB)',
+        }, {
+          '@type': 'EducationalOccupationalCredential',
+          name: 'Professional Agile Leadership™ I (PAL I)',
+        }],
+      } : {}),
     });
   }
 
@@ -41,6 +56,15 @@ export function pageGraph(
       description,
       inLanguage: language,
       publisher: { '@id': personId },
+    }, {
+      '@type': 'WebPage',
+      '@id': `${url}#page`,
+      url,
+      name: title,
+      description,
+      inLanguage: language,
+      isPartOf: { '@id': websiteId },
+      mainEntity: { '@id': personId },
     });
   } else {
     const breadcrumbId = `${url}#breadcrumb`;

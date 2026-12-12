@@ -3,12 +3,13 @@ import Base from '../../layouts/Base.astro';
 import Portrait from '../../components/Portrait.astro';
 import ProfileLinks from '../../components/ProfileLinks.astro';
 import PublicationEntry from '../../components/PublicationEntry.astro';
+import Career from '../../components/Career.astro';
 import { evidence, profile, profilePaths, stom } from '../../data/profile';
 import { featuredPublications } from '../../lib/publications';
 ---
 <Base
   title="Jeremy Torrent | Management et gouvernance du sport"
-  description="Jeremy Torrent étudie le management et la gouvernance du sport, notamment la manière dont les organisations sportives répartissent les opportunités sous incertitude."
+  description="Jeremy Torrent, chercheur suisse en management et gouvernance du sport à la Haute École Arc Santé. Recherches, publications, formation à Oxford et parcours professionnel."
   kind="profile"
   language="fr"
 >
@@ -43,13 +44,20 @@ import { featuredPublications } from '../../lib/publications';
       <dl>
         <div>
           <dt>Rédacteur en chef</dt>
-          <dd><a href={stom.url}>Swiss Talent Monitor</a></dd>
+          <dd><a href={stom.url}>Swiss Talent Monitor</a>, depuis août 2026</dd>
         </div>
         <div>
           <dt>Éditeur associé</dt>
-          <dd><a href={evidence.sage}>Journal of Sports Analytics</a></dd>
+          <dd><a href={evidence.sage}>Journal of Sports Analytics</a>, depuis octobre 2026</dd>
         </div>
       </dl>
+    </div>
+  </section>
+
+  <section class="section-row" id="curriculum-vitae" aria-labelledby="cv">
+    <div class="section-label"><h2 id="cv">Curriculum vitae</h2></div>
+    <div class="cv-list">
+      <Career language="fr" />
     </div>
   </section>
 

@@ -4,12 +4,12 @@ import Portrait from '../components/Portrait.astro';
 import ProfileLinks from '../components/ProfileLinks.astro';
 import PublicationEntry from '../components/PublicationEntry.astro';
 import StomFeature from '../components/StomFeature.astro';
-import { profile } from '../data/profile';
+import { profile, profilePaths } from '../data/profile';
 import { featuredPublications, publications } from '../lib/publications';
 ---
 <Base
   title="Jeremy Torrent | Sport Management and Governance Researcher"
-  description="Jeremy Torrent researches sport management and governance, focusing on how sport organisations make decisions and allocate opportunities under uncertainty."
+  description="Jeremy Torrent is a Swiss researcher in sport management and governance at Haute École Arc Santé. Explore his research, publications and academic CV."
   kind="website"
 >
   <section class="hero">
@@ -21,10 +21,22 @@ import { featuredPublications, publications } from '../lib/publications';
       <div class="hero-actions">
         <a class="primary-link" href="/research/">Explore my research</a>
         <a href="/publications/">View publications</a>
+        <a href={profilePaths.en}>Academic CV</a>
       </div>
       <ProfileLinks labels={['ORCID', 'Google Scholar', 'ResearchGate', 'LinkedIn']} />
     </div>
     <StomFeature showChart={false} />
+  </section>
+
+  <section class="section-row" aria-labelledby="background">
+    <div class="section-label">
+      <h2 id="background">Professional background</h2>
+      <a href={profilePaths.en + '#curriculum-vitae'}>Full CV</a>
+    </div>
+    <div class="prose">
+      <p>Alongside my academic work, I have held roles in sport management and organisational development, including as General Manager of Centre Holys and Board Member of Aopik Xamax. My academic training includes degrees from the University of Neuchâtel and the Oxford Executive Leadership Programme at Saïd Business School, University of Oxford.</p>
+      <p>I am also Associate Editor of the Journal of Sports Analytics and Editor-in-Chief of Swiss Talent Monitor.</p>
+    </div>
   </section>
 
   {featuredPublications.length > 0 && <section class="section-row" aria-labelledby="selected">
