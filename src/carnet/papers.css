@@ -1,0 +1,124 @@
+.papers .tools button[aria-pressed='true'] {
+  color: white;
+  background: var(--leaf);
+  border-color: var(--leaf);
+}
+.paper-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  border-top: 1px solid var(--line);
+  padding: 1.35rem 0;
+}
+.paper-read {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0.6rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.paper-read strong {
+  font: 500 clamp(1.25rem, 2.3vw, 1.6rem)/1.25 var(--serif);
+  letter-spacing: -0.02em;
+}
+.paper-read:hover strong {
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 0.22rem;
+}
+.paper-meta,
+.paper-deadline,
+.paper-files {
+  display: flex;
+  gap: 0.35rem 0.7rem;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font: 500 0.9rem/1.45 var(--sans);
+}
+.paper-meta > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.paper-status {
+  color: #385579;
+  background: #e8eff8;
+  border-radius: 0.35rem;
+  padding: 0.15rem 0.52rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.paper-status:is(.accepted, .published) {
+  color: #155440;
+  background: #e2f0e8;
+}
+.paper-status.revision,
+.paper-deadline.now {
+  color: #814707;
+  background: #fff0ce;
+}
+.paper-status.rejected,
+.paper-deadline.past {
+  color: #8b331f;
+  background: #fff0ea;
+}
+.paper-status.draft {
+  color: #515e5a;
+  background: #eff2ef;
+}
+.paper-deadline,
+.paper-files {
+  gap: 0.35rem;
+  color: var(--leaf);
+  font-size: 0.85rem;
+}
+.paper-deadline {
+  font-weight: 650;
+  padding: 0.14rem 0.4rem;
+  border-radius: 0.35rem;
+}
+.paper-details .paper-deadline svg,
+.paper-files svg {
+  width: 1rem;
+  height: 1rem;
+}
+.paper-next {
+  display: block;
+  padding-top: 0.5rem;
+  font-size: 0.95rem;
+}
+.paper-next > span {
+  margin-right: 0.3rem;
+  color: var(--leaf);
+  font-weight: 650;
+}
+.reader .paper-details {
+  display: block;
+  margin-top: 1rem;
+  padding: 0.85rem;
+  background: var(--wash);
+  border-radius: 0.6rem;
+}
+@media (max-width: 36rem) {
+  .papers .tools select {
+    flex-basis: 10rem;
+    max-width: 100%;
+  }
+  .papers .tools button {
+    flex: 1;
+    white-space: nowrap;
+    padding-inline: 0.6rem;
+  }
+  .paper-row {
+    padding: 1.15rem 0;
+  }
+}
+@media print {
+  .reader .paper-details {
+    display: none;
+  }
+}

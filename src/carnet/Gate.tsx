@@ -3,11 +3,11 @@
 import { useState, type SubmitEvent } from 'react';
 
 type Props = {
-  login: (email: string, password: string, activation?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   notice?: string;
 };
 
-function OpenBook() {
+export function OpenBook() {
   return (
     <svg
       className="gate-book"
@@ -40,7 +40,6 @@ function OpenBook() {
 }
 
 export default function Gate({ login, notice }: Props) {
-  const [activation, setActivation] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -52,42 +51,12 @@ export default function Gate({ login, notice }: Props) {
     const data = new FormData(form);
     const email = String(data.get('email') || '').trim();
     const password = String(data.get('password') || '');
-    const code = activation
-      ? String(data.get('activation') || '')
-          .replace(/[\s-]/g, '')
-          .toLowerCase()
-      : undefined;
-    function invalid(name: string, message: string) {
-      setError(message);
-      (form.elements.namedItem(name) as HTMLInputElement | null)?.focus();
-    }
-    if (!email) return invalid('email', 'Indique ton adresse e-mail.');
-    if (activation) {
-      if (!/^[a-f0-9]{32}$/.test(code || ''))
-        return invalid(
-          'activation',
-          'Vérifie le code de 32 caractères dans ton PDF. Les tirets sont facultatifs.',
-        );
-      if (Array.from(password).length < 12 || new TextEncoder().encode(password).length > 72) {
-        return invalid(
-          'password',
-          'Choisis au moins 12 caractères, dans la limite de 72 octets. Les accents et les symboles peuvent compter pour plusieurs octets.',
-        );
-      }
-      if (password !== data.get('confirmation'))
-        return invalid('confirmation', 'Les deux mots de passe ne correspondent pas.');
-    }
-
     setBusy(true);
     try {
-      await login(email, password, code);
+      await login(email, password);
       form.reset();
     } catch {
-      setError(
-        activation
-          ? 'Activation impossible. Vérifie le code et ta connexion. Si tu as déjà activé ton accès, reviens à la connexion.'
-          : 'Connexion impossible. Vérifie tes identifiants et ta connexion internet.',
-      );
+      setError('Connexion impossible. Vérifie tes identifiants et ta connexion internet.');
     } finally {
       setBusy(false);
     }
@@ -131,24 +100,16 @@ export default function Gate({ login, notice }: Props) {
             </svg>{' '}
             Espace privé
           </p>
-          <h2 id="gate-heading">{activation ? 'Première connexion' : 'Connexion'}</h2>
-          {activation && (
-            <p className="gate-intro">
-              Saisis ton adresse réservée et choisis ton mot de passe. Le code d’activation ne sert
-              qu’une fois.
-            </p>
-          )}
+          <h2 id="gate-heading">Connexion</h2>
+          <p className="gate-intro">
+            La vérification en deux étapes protège tes fiches et tes documents.
+          </p>
           {notice && (
             <p className="gate-notice" role="status">
               {notice}
             </p>
           )}
-          <form
-            key={String(activation)}
-            onSubmit={submit}
-            aria-labelledby="gate-heading"
-            aria-busy={busy}
-          >
+          <form onSubmit={submit} aria-labelledby="gate-heading" aria-busy={busy}>
             <fieldset disabled={busy}>
               <label>
                 Identifiant (e-mail)
@@ -162,64 +123,16 @@ export default function Gate({ login, notice }: Props) {
                   required
                 />
               </label>
-              {activation && (
-                <label>
-                  Code d’activation
-                  <input
-                    name="activation"
-                    type="password"
-                    autoComplete="one-time-code"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    aria-describedby="gate-code"
-                    required
-                  />
-                  <small id="gate-code">Dans ton fichier Acces-bibliotheque.pdf</small>
-                </label>
-              )}
               <label>
-                {activation ? 'Nouveau mot de passe' : 'Mot de passe'}
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete={activation ? 'new-password' : 'current-password'}
-                  aria-describedby={activation ? 'gate-password' : undefined}
-                  minLength={activation ? 12 : undefined}
-                  required
-                />
-                {activation && (
-                  <small id="gate-password">12 caractères minimum, 72 octets maximum</small>
-                )}
+                Mot de passe
+                <input name="password" type="password" autoComplete="current-password" required />
               </label>
-              {activation && (
-                <label>
-                  Confirmer le mot de passe
-                  <input name="confirmation" type="password" autoComplete="new-password" required />
-                </label>
-              )}
               {error && <p role="alert">{error}</p>}
               <button className="gate-submit" type="submit">
-                {busy
-                  ? activation
-                    ? 'Activation en cours…'
-                    : 'Connexion en cours…'
-                  : activation
-                    ? 'Activer mon accès'
-                    : 'Se connecter'}
+                {busy ? 'Connexion en cours…' : 'Se connecter'}
               </button>
             </fieldset>
           </form>
-          <button
-            type="button"
-            className="gate-switch"
-            disabled={busy}
-            onClick={() => {
-              setError('');
-              setActivation(!activation);
-            }}
-          >
-            {activation ? 'Retour à la connexion' : 'Première connexion'}
-          </button>
         </div>
       </div>
       <a className="gate-home" href="/">

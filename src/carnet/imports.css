@@ -1,0 +1,178 @@
+.ref-import {
+  --rp: clamp(1rem, 4vw, 1.8rem);
+  width: min(44rem, 95vw);
+  max-width: 100vw;
+  max-height: 93dvh;
+  border: 0;
+  border-radius: 1.1rem;
+  padding: 0;
+  margin: auto;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 1.3rem 5rem #081c2040;
+}
+.ref-import[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ref-import::backdrop {
+  background: #0f211dd0;
+  backdrop-filter: blur(3px);
+}
+.ref-import :is(header, footer, .imp-all, .imp-row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex: none;
+}
+.ref-import header,
+.ref-import footer {
+  padding: 0.8rem var(--rp);
+}
+.ref-import header {
+  border-bottom: 1px solid var(--line);
+}
+.ref-import h2 {
+  font: 500 clamp(1.32rem, 4vw, 1.65rem)/1.25 var(--serif);
+  letter-spacing: -0.025em;
+}
+.ref-import footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+.ref-import footer span {
+  margin-right: auto;
+  font-size: 0.92rem;
+  color: var(--leaf);
+}
+.ref-import [role='alert'] {
+  width: 100%;
+  max-height: 16dvh;
+  overflow: auto;
+  font-size: 0.94rem;
+  color: #92341c;
+  overflow-wrap: anywhere;
+}
+.ref-import .imp-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: 1.3rem var(--rp);
+  overscroll-behavior: contain;
+}
+.ref-import fieldset,
+.ref-import label {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.ref-import label {
+  gap: 0.4rem;
+  font-size: 0.935rem;
+  font-weight: 600;
+}
+.ref-import :is(textarea, input:not([type='checkbox'], [type='file'])) {
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #b7c7bf;
+  background: var(--paper);
+  border-radius: 0.55rem;
+  font-weight: 400;
+  font-size: 1rem;
+}
+.ref-import textarea {
+  resize: vertical;
+}
+.ref-import :is(small, .imp-info) {
+  color: var(--muted);
+  font: 400 0.9rem/1.5 var(--sans);
+  display: block;
+}
+.ref-import .imp-info,
+.ref-import .imp-ready {
+  overflow-wrap: anywhere;
+  margin-bottom: 1rem;
+  background: var(--wash);
+  padding: 0.8rem;
+  border-radius: 0.45rem;
+}
+.ref-import .imp-modes {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  background: var(--wash);
+  border-radius: 0.7rem;
+}
+.ref-import .imp-modes button {
+  flex: 1;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.3rem;
+  font-weight: 600;
+  font-size: 0.94rem;
+  min-height: 2.65rem;
+}
+.ref-import .imp-modes button[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 1px 5px #0b402626;
+  color: var(--leaf);
+}
+.ref-import .imp-all {
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+  padding-top: 0.75rem;
+}
+.ref-import .imp-row {
+  border-top: 1px solid var(--line);
+}
+.ref-import .imp-row label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding: 0.95rem 0;
+}
+.ref-import .imp-row label:has(input) {
+  cursor: pointer;
+}
+.ref-import .imp-row input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  accent-color: var(--leaf);
+  margin: 0.15rem 0 0;
+}
+.ref-import .imp-row :is(svg, b) {
+  color: var(--leaf);
+}
+.ref-import b {
+  display: block;
+  font-size: 0.85rem;
+  margin-top: 0.15rem;
+}
+@media (max-width: 38rem) {
+  .ref-import {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .ref-import .imp-scroll {
+    flex: 1;
+  }
+  .ref-import header {
+    padding-top: calc(0.5rem + env(safe-area-inset-top));
+  }
+  .ref-import footer {
+    padding-bottom: calc(0.6rem + env(safe-area-inset-bottom));
+  }
+  .ref-import :is(.text-action, .solid, .basic) {
+    padding-inline: 0.7rem;
+  }
+}

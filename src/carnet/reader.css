@@ -111,6 +111,39 @@
 .reader small {
   color: var(--muted);
 }
+.reader .rd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+.reader .rd-actions :is(button, select) {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+}
+.reader .rd-actions select {
+  cursor: pointer;
+  color: var(--leaf);
+  background: var(--wash);
+  font-weight: 600;
+}
+.reader .rd-notice:not(:empty) {
+  color: var(--leaf);
+  margin-top: 0.55rem;
+  font-size: 0.92rem;
+}
+.reader .rd-clipboard {
+  display: block;
+  width: 100%;
+  margin-top: 0.55rem;
+  padding: 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  resize: vertical;
+}
 .reader .rd-lead {
   font: 400 clamp(1.09rem, 2vw, 1.26rem)/1.55 var(--serif);
   max-width: 65ch;
@@ -280,6 +313,10 @@
   }
 }
 @media (max-width: 27rem) {
+  .reader .rd-actions :is(button, select) {
+    flex: auto;
+    padding-inline: 0.5rem;
+  }
   .reader .rd-tools,
   .reader .rd-tools > div {
     gap: 0;
@@ -302,6 +339,9 @@
     color: black;
   }
   .reader .rd-tools,
+  .reader .rd-actions,
+  .reader .rd-notice,
+  .reader .rd-clipboard,
   .reader .rd-remove,
   .reader .rd-fill,
   .reader .rd-review summary {
@@ -328,9 +368,9 @@
     display: block;
     color: black;
   }
-  .reader aside a::after {
+  .reader aside a[data-doi]::after {
     display: block;
-    content: attr(href);
+    content: attr(data-doi);
     font-size: 0.8rem;
     font-weight: 400;
   }

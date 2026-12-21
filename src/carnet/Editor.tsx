@@ -12,7 +12,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { type Entry } from './types';
+import type { Entry, Paper, PaperStage } from './types';
+import { stages } from './Papers';
 
 type Props = {
   item: Entry;
@@ -37,6 +38,9 @@ export default function Editor({ item, items, save, close }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const saving = useRef(false);
   const [draft, setDraft] = useState(item);
+  const rememberedPaper = useRef<Paper>(
+    item.paper ?? { status: 'draft', venue: '', deadline: '', next: '' },
+  );
   const [tags, setTags] = useState(item.tags.join(', '));
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
@@ -69,6 +73,8 @@ export default function Editor({ item, items, save, close }: Props) {
   }, [dirty]);
 
   const patch = (fields: Partial<Entry>) => setDraft((prev) => ({ ...prev, ...fields }));
+  const patchPaper = (fields: Partial<Paper>) =>
+    setDraft((prev) => (prev.paper ? { ...prev, paper: { ...prev.paper, ...fields } } : prev));
   const dismiss = () => {
     if (
       !saving.current &&
@@ -181,6 +187,11 @@ export default function Editor({ item, items, save, close }: Props) {
         {
           ...draft,
           title: draft.title.trim(),
+          paper: draft.paper
+            ? { ...draft.paper, venue: draft.paper.venue.trim(), next: draft.paper.next.trim() }
+            : undefined,
+          review:
+            draft.question !== item.question || draft.answer !== item.answer ? undefined : draft.review,
           kind: draft.kind.trim() || 'Note',
           domain: draft.domain.trim(),
           authors: draft.authors.trim(),
@@ -226,7 +237,15 @@ export default function Editor({ item, items, save, close }: Props) {
     >
       <form onSubmit={submit}>
         <header>
-          <h2 id="edit-heading">{isNew ? 'Nouvelle fiche' : 'Modifier la fiche'}</h2>
+          <h2 id="edit-heading">
+            {draft.paper
+              ? isNew
+                ? 'Nouvel article'
+                : 'Modifier l’article'
+              : isNew
+                ? 'Nouvelle fiche'
+                : 'Modifier la fiche'}
+          </h2>
           <button
             type="button"
             className="ed-icon"
@@ -288,9 +307,86 @@ export default function Editor({ item, items, save, close }: Props) {
                 required
                 maxLength={300}
                 {...field('title')}
-                placeholder="Titre de la fiche"
+                placeholder={draft.paper ? 'Titre de l’article' : 'Titre de la fiche'}
               />
             </label>
+            <section className="ed-paper" aria-label="Suivi de publication">
+              <label className="ed-paper-check">
+                <input
+                  type="checkbox"
+                  checked={!!draft.paper}
+                  aria-controls="ed-paper-fields"
+                  onChange={(e) => {
+                    if (draft.paper) rememberedPaper.current = draft.paper;
+                    patch({ paper: e.currentTarget.checked ? rememberedPaper.current : undefined });
+                  }}
+                />
+                Ajouter à Mes articles
+              </label>
+              {draft.paper ? (
+                <div className="ed-group" id="ed-paper-fields">
+                  <div className="ed-pair">
+                    <label>
+                      Statut du manuscrit
+                      <select
+                        value={draft.paper.status}
+                        onChange={(e) => patchPaper({ status: e.target.value as PaperStage })}
+                      >
+                        {Object.entries(stages).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Échéance
+                      <input
+                        type="date"
+                        min="1000-01-01"
+                        max="9999-12-31"
+                        value={draft.paper.deadline}
+                        onChange={(e) => patchPaper({ deadline: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Revue
+                    <input
+                      maxLength={300}
+                      value={draft.paper.venue}
+                      onChange={(e) => patchPaper({ venue: e.target.value })}
+                      placeholder="Nom de la revue"
+                      list="ed-journals"
+                    />
+                  </label>
+                  <datalist id="ed-journals">
+                    {distinct(items.map((i) => i.paper?.venue || ''))
+                      .sort((a, b) => a.localeCompare(b, 'fr'))
+                      .map((venue) => (
+                        <option key={venue} value={venue} />
+                      ))}
+                  </datalist>
+                  <label>
+                    Prochaine étape
+                    <input
+                      maxLength={500}
+                      value={draft.paper.next}
+                      onChange={(e) => patchPaper({ next: e.target.value })}
+                      placeholder="Ex. préparer la réponse aux évaluateurs"
+                    />
+                  </label>
+                  <small>Le suivi reste privé, même avec le statut « Publié ».</small>
+                </div>
+              ) : (
+                item.paper && (
+                  <small>
+                    En enregistrant, tu retireras le suivi de publication. La fiche et les PDF seront
+                    conservés.
+                  </small>
+                )
+              )}
+            </section>
             <div className="ed-pair">
               <label>
                 Type

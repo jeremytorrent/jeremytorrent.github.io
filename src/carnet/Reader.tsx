@@ -1,4 +1,4 @@
-'use client';
+import { PaperSummary } from './Papers';
 
 import { useState, type ReactNode } from 'react';
 import {
@@ -6,8 +6,10 @@ import {
   ArchiveRestore,
   ChevronDown,
   ChevronLeft,
+  Copy,
   ExternalLink,
   FileText,
+  MessagesSquare,
   NotebookPen,
   Pencil,
   Printer,
@@ -62,12 +64,79 @@ function sourceUrl(raw: string) {
   return null;
 }
 
+// Never include the URL of a private file or a sharing token in the clipboard.
+function doiFrom(url: URL) {
+  if (!['doi.org', 'dx.doi.org', 'www.doi.org'].includes(url.hostname)) return '';
+  if (!/^\/10\.\d{4,9}\/\S+$/i.test(url.pathname)) return '';
+  return 'https://doi.org' + url.pathname;
+}
+
+function bibliographicText(item: Entry) {
+  const dois = new Set<string>();
+  for (const link of item.links) {
+    const url = sourceUrl(link.url);
+    const doi = url && doiFrom(url);
+    if (doi) dois.add(doi);
+  }
+  const clean = (s: string) =>
+    s
+      .replace(/(?:https?:\/\/|www\.)\S+/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const authors = clean(item.authors);
+  const title = clean(item.title);
+  const year = clean(item.year);
+  const published = [authors, year && '(' + year + ')'].filter(Boolean).join(' ');
+  const heading = item.kind === 'Article' ? title : 'Fiche « ' + title + ' »';
+  const punctuate = (s: string) => (s && !/[.!?…]$/.test(s) ? s + '.' : s);
+  const citation = [
+    punctuate(published),
+    punctuate(heading),
+    punctuate(clean(item.paper?.venue || '')),
+    ...dois,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const prompt = [
+    'Je travaille sur « ' +
+      title +
+      ' »' +
+      (published ? ' (' + [authors, year].filter(Boolean).join(', ') + ')' : '') +
+      '.',
+    'Si tu n’as pas le document, demande-moi le PDF ou un extrait paginé et attends ma réponse.',
+    'Explique en français l’idée centrale et son mécanisme. Pour chaque affirmation attribuée aux auteurs, vérifie le passage et indique la page exacte. Signale les éléments invérifiables. Distingue le texte, ton interprétation et tes hypothèses.',
+    'Applique cette idée à la décision d’un entraîneur qui doit attribuer un rôle dans une équipe universitaire. Propose une autre explication et une observation qui permettrait de les départager.',
+    'Pour vérifier ma compréhension, pose-moi une seule question à la fois et attends ma réponse avant de continuer.',
+  ].join('\n\n');
+  return { citation, prompt };
+}
+
 export default function Reader({ item, items, back, go, edit, update, openPdf, removePdf }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [manualCopy, setManualCopy] = useState('');
+  async function copy(kind: 'citation' | 'prompt') {
+    const text = bibliographicText(item)[kind];
+    setManualCopy('');
+    setNotice('');
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(
+        kind === 'citation'
+          ? 'Référence copiée. Vérifie les informations avant de la citer.'
+          : 'Consigne copiée. Colle-la dans ChatGPT avec le PDF de ton choix. Rien n’a été envoyé.',
+      );
+    } catch {
+      setManualCopy(text);
+      setNotice('Copie automatique indisponible. Sélectionne le texte ci-dessous et copie-le.');
+    }
+  }
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setError('');
+    setNotice('');
+    setManualCopy('');
     setBusy(true);
     try {
       await action();
@@ -143,6 +212,49 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
         </div>
         <h1>{item.title}</h1>
         {byline && <p>{byline}</p>}
+        {item.paper && <PaperSummary paper={item.paper} />}
+        <div className="rd-actions">
+          <select
+            aria-label="Statut de lecture"
+            disabled={busy}
+            value={item.reading ?? ''}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              const reading =
+                value === 'queue' || value === 'reading' || value === 'read' ? value : undefined;
+              void run(async () => {
+                await update({ ...item, reading });
+                setNotice(reading ? 'Statut de lecture enregistré.' : 'Statut de lecture retiré.');
+              });
+            }}
+          >
+            <option value="">Sans statut</option>
+            <option value="queue">À lire</option>
+            <option value="reading">En cours</option>
+            <option value="read">Lu</option>
+          </select>
+          <button type="button" onClick={() => void copy('citation')}>
+            <Copy />
+            Copier la référence
+          </button>
+          <button type="button" onClick={() => void copy('prompt')}>
+            <MessagesSquare />
+            Copier la consigne pour ChatGPT
+          </button>
+        </div>
+        <div className="rd-notice" role="status">
+          {notice}
+        </div>
+        {manualCopy && (
+          <textarea
+            className="rd-clipboard"
+            aria-label="Texte à copier"
+            readOnly
+            value={manualCopy}
+            rows={5}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        )}
         {item.summary && <div className="rd-lead">{emphasis(item.summary)}</div>}
       </div>
       <div className="rd-grid">
@@ -228,6 +340,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
                   <a
                     key={i}
                     href={url.href}
+                    data-doi={doiFrom(url) || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     referrerPolicy="no-referrer"

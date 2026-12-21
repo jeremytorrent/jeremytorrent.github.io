@@ -17,13 +17,17 @@ import {
   Layers,
   Menu,
   GraduationCap,
-  Check,
   Trash2,
-  CheckCheck,
+  Files,
+  FileInput,
   NotebookPen,
 } from 'lucide-react';
 import type { Entry } from './types';
 import Gate from './Gate';
+import Security, { Devices } from './Security';
+import Papers from './Papers';
+import Review, { dueCount } from './Review';
+import ImportRefs from './ImportRefs';
 import Reader from './Reader';
 import Editor from './Editor';
 import * as db from './store';
@@ -49,6 +53,7 @@ const names = [
   { label: 'Réviser', icon: GraduationCap },
   { label: 'Archives', icon: Archive },
   { label: 'Mon espace', icon: Settings2 },
+  { label: 'Mes articles', icon: Files },
 ];
 function exportEntries(items: Entry[]) {
   const url = URL.createObjectURL(
@@ -96,12 +101,18 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
     busy(true);
     setMessage('');
     try {
-      await db.changePassword(user.email!, String(f.get('current')), String(f.get('next')));
+      const closed = await db.changePassword(
+        user.email!,
+        String(f.get('current')),
+        String(f.get('next')),
+      );
       form.reset();
-      setMessage('Mot de passe modifié.');
+      setMessage(
+        closed ? 'Mot de passe modifié.' : 'Mot de passe modifié. Vérifie aussi tes autres sessions.',
+      );
     } catch {
       setMessage(
-        'Vérifie le mot de passe actuel et choisis un nouveau mot de passe de 12 caractères minimum, sans dépasser 72 octets.',
+        'Vérifie le mot de passe actuel et choisis un nouveau mot de passe de 15 caractères minimum, sans dépasser 72 octets.',
       );
     } finally {
       busy(false);
@@ -110,6 +121,7 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
   const used = db.volume(items);
   return (
     <div className="account">
+      <Devices />
       <h2>Fichiers privés</h2>
       <p>{labelSize(used)} sur 1 Go de PDF joints aux fiches, archives comprises.</p>
       <progress value={used} max={db.cap} />
@@ -126,7 +138,8 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
         <Download />
         Exporter les fiches
       </button>
-      <h2>Connexion</h2>
+      <h2>Mot de passe</h2>
+      <p>Utilise un mot de passe unique et aléatoire créé par ton gestionnaire de mots de passe.</p>
       <p>{user.email}</p>
       <form onSubmit={change}>
         <input hidden readOnly value={user.email} autoComplete="username" />
@@ -138,11 +151,11 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
           Nouveau mot de passe
           <input
             type="password"
-            minLength={12}
+            minLength={15}
             name="next"
             required
             autoComplete="new-password"
-            placeholder="12 caractères minimum"
+            placeholder="15 caractères minimum"
           />
         </label>
         <label>
@@ -157,68 +170,6 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
     </div>
   );
 }
-function Review({ items, go }: { items: Entry[]; go: (id: string) => void }) {
-  const [deck, set] = useState<Entry[]>(() => items.filter((i) => i.answer && i.question)),
-    [reveal, flip] = useState(false);
-  const [done, count] = useState(0);
-  const item = deck[0];
-  if (!item)
-    return (
-      <section className="empty">
-        <CheckCheck />
-        <h2>{done ? 'Révision terminée' : 'Aucune question pour le moment'}</h2>
-        {done ? (
-          <button
-            className="basic"
-            onClick={() => {
-              set(items.filter((i) => i.answer && i.question));
-              count(0);
-            }}
-          >
-            Recommencer
-          </button>
-        ) : (
-          <p>Ajoute une question et sa réponse dans une fiche.</p>
-        )}
-      </section>
-    );
-  function next(again: boolean) {
-    set(again ? [...deck.slice(1), item] : deck.slice(1));
-    if (!again) count((n) => n + 1);
-    flip(false);
-  }
-  return (
-    <section className="quiz">
-      <div className="eyebrow">
-        {done} sur {deck.length + done} acquis
-      </div>
-      <progress value={done} max={deck.length + done} />
-      <h2>{item.question}</h2>
-      {!reveal ? (
-        <button className="solid" onClick={() => flip(true)}>
-          Voir la réponse
-        </button>
-      ) : (
-        <>
-          <p>{item.answer}</p>
-          <button className="text-action" onClick={() => go(item.id)}>
-            {item.title}
-          </button>
-          <div className="actions">
-            <button className="basic" onClick={() => next(true)}>
-              <RefreshCw />À revoir
-            </button>
-            <button className="solid" onClick={() => next(false)}>
-              <Check />
-              Compris
-            </button>
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
-
 function Desk({ user }: { user: Viewer }) {
   const [items, setItems] = useState<Entry[]>([]),
     [loading, load] = useState(true);
@@ -226,6 +177,8 @@ function Desk({ user }: { user: Viewer }) {
     [domain, setDomain] = useState(''),
     [kind, setKind] = useState(''),
     [query, ask] = useState('');
+  const [importing, showImport] = useState(false);
+  const [reading, byReading] = useState('');
   const [filter, setFilter] = useState('recent'),
     [selected, select] = useState(''),
     [draft, edit] = useState<Entry | null>(null);
@@ -242,6 +195,7 @@ function Desk({ user }: { user: Viewer }) {
     active.filter((v) => v.question && v.answer),
     archived,
     [],
+    active.filter((v) => v.paper),
   ];
   const picked = items.find((x) => x.id === selected);
   const domains = unique(active.map((v) => v.domain));
@@ -255,6 +209,9 @@ function Desk({ user }: { user: Viewer }) {
           clean(
             [
               i.title,
+              i.paper?.venue,
+              i.paper?.next,
+              i.paper?.deadline,
               i.authors,
               i.year,
               i.kind,
@@ -274,7 +231,12 @@ function Desk({ user }: { user: Viewer }) {
     [items],
   );
   const results = scope
-    .filter((x) => (!kind || x.kind === kind) && terms.every((t) => index.get(x.id)?.includes(t)))
+    .filter(
+      (x) =>
+        (!kind || x.kind === kind) &&
+        (!reading || x.reading === reading) &&
+        terms.every((t) => index.get(x.id)?.includes(t)),
+    )
     .sort((a, b) =>
       filter === 'recent'
         ? b.updated - a.updated || a.title.localeCompare(b.title, 'fr')
@@ -288,6 +250,7 @@ function Desk({ user }: { user: Viewer }) {
     setMode(n);
     setDomain(d);
     setKind('');
+    byReading('');
     ask('');
     select('');
     open(false);
@@ -349,7 +312,14 @@ function Desk({ user }: { user: Viewer }) {
     await db.erase(item);
     setItems((all) => all.filter((e) => e.id !== item.id));
   }
-  const newItem = () => edit({ ...db.empty(), domain, kind: kind || 'Note' });
+  const newItem = () =>
+    mode === 6
+      ? edit({
+          ...db.empty(),
+          kind: 'Article',
+          paper: { status: 'draft', venue: '', deadline: '', next: '' },
+        })
+      : edit({ ...db.empty(), domain, kind: kind || 'Note' });
   const section = domain || names[mode]!.label;
   return (
     <div className="desk">
@@ -361,7 +331,11 @@ function Desk({ user }: { user: Viewer }) {
           <BookOpen />
           Bibliothèque
         </button>
-        <button className="round" aria-label="Nouvelle fiche" onClick={newItem}>
+        <button
+          className="round"
+          aria-label={mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
+          onClick={newItem}
+        >
           <Plus />
         </button>
       </div>
@@ -379,13 +353,16 @@ function Desk({ user }: { user: Viewer }) {
           )}
         </div>
         <nav>
-          {names.slice(0, 5).map(({ icon: I, label }, i) => (
-            <button className={i === mode && !domain ? 'sel' : ''} key={label} onClick={() => nav(i)}>
-              <I />
-              <span>{label}</span>
-              <small>{groups[i]?.length}</small>
-            </button>
-          ))}
+          {[0, 6, 1, 2, 3, 4].map((i) => {
+            const { icon: I, label } = names[i]!;
+            return (
+              <button className={i === mode && !domain ? 'sel' : ''} key={label} onClick={() => nav(i)}>
+                <I />
+                <span>{label}</span>
+                <small>{i === 3 ? dueCount(active) : groups[i]?.length}</small>
+              </button>
+            );
+          })}
           <div className="eyebrow">Domaines</div>
           {domains.length ? (
             domains.map((d) => (
@@ -444,7 +421,7 @@ function Desk({ user }: { user: Viewer }) {
                 </button>
                 <button className="solid" onClick={newItem}>
                   <Plus />
-                  Nouvelle fiche
+                  {mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
                 </button>
               </div>
             </div>
@@ -453,7 +430,9 @@ function Desk({ user }: { user: Viewer }) {
             ) : mode === 5 ? (
               <Account user={user} items={items} />
             ) : mode === 3 ? (
-              <Review items={active} go={go} />
+              <Review items={active} go={go} update={update} />
+            ) : mode === 6 ? (
+              <Papers items={active} go={go} create={newItem} edit={edit} />
             ) : (
               <>
                 <div className="tools">
@@ -484,6 +463,22 @@ function Desk({ user }: { user: Viewer }) {
                     <option value="authors">Auteur</option>
                   </select>
                 </div>
+                <div className="quick-row">
+                  <select
+                    aria-label="Filtrer les lectures"
+                    value={reading}
+                    onChange={(e) => byReading(e.target.value)}
+                  >
+                    <option value="">Toutes les lectures</option>
+                    <option value="queue">À lire</option>
+                    <option value="reading">En cours</option>
+                    <option value="read">Lu</option>
+                  </select>
+                  <button className="text-action" onClick={() => showImport(true)}>
+                    <FileInput />
+                    Importer<span> DOI ou RIS</span>
+                  </button>
+                </div>
                 <div className="count" aria-live="polite">
                   {results.length} fiche{results.length === 1 ? '' : 's'}
                 </div>
@@ -509,6 +504,11 @@ function Desk({ user }: { user: Viewer }) {
                             )}
                             {e.summary && <span className="summary">{e.summary}</span>}
                             <span className="words">
+                              {e.reading && (
+                                <span className="reading-label">
+                                  {{ queue: 'À lire', reading: 'En cours', read: 'Lu' }[e.reading]}
+                                </span>
+                              )}
                               {hasDoc(e) && (
                                 <span className="doc">
                                   <FileText />{' '}
@@ -554,13 +554,14 @@ function Desk({ user }: { user: Viewer }) {
                 {!results.length && (
                   <section className="empty">
                     <BookOpen />
-                    <h2>{query || kind ? 'Aucun résultat' : 'Aucune fiche ici'}</h2>
-                    {query || kind ? (
+                    <h2>{query || kind || reading ? 'Aucun résultat' : 'Aucune fiche ici'}</h2>
+                    {query || kind || reading ? (
                       <button
                         className="basic"
                         onClick={() => {
                           ask('');
                           setKind('');
+                          byReading('');
                         }}
                       >
                         Effacer les filtres
@@ -577,6 +578,22 @@ function Desk({ user }: { user: Viewer }) {
           </div>
         )}
       </main>
+      {importing && (
+        <ImportRefs
+          items={items}
+          close={() => {
+            showImport(false);
+            nav(0);
+          }}
+          openEntry={(id) => {
+            showImport(false);
+            go(id);
+          }}
+          save={async (e, files) => {
+            put(await db.upload(e, files, user.id, items));
+          }}
+        />
+      )}
       {draft && <Editor item={draft} items={items} save={save} close={() => edit(null)} />}
       {pdf && <PDF {...pdf} close={() => view(null)} />}
     </div>
@@ -608,10 +625,14 @@ export default function Library() {
     return (
       <Gate
         notice={notice}
-        login={async (email, pwd, code) => {
-          setUser(await db.login(email, pwd, code));
+        login={async (email, pwd) => {
+          setUser(await db.login(email, pwd));
         }}
       />
     );
-  return <Desk user={user} />;
+  return (
+    <Security key={user.id}>
+      <Desk user={user} />
+    </Security>
+  );
 }

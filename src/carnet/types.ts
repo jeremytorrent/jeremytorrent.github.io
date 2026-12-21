@@ -1,4 +1,14 @@
+export type PaperStage = 'draft' | 'submitted' | 'revision' | 'accepted' | 'published' | 'rejected';
+export interface Paper {
+  status: PaperStage;
+  venue: string;
+  deadline: string;
+  next: string;
+}
 export interface Entry {
+  paper?: Paper;
+  reading?: 'queue' | 'reading' | 'read';
+  review?: { due: string; level: number; last: string };
   id: string;
   title: string;
   kind: string;

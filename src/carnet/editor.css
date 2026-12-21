@@ -301,3 +301,43 @@
     grid-template-columns: 1fr;
   }
 }
+.edit-dialog .ed-paper {
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--wash);
+  padding: 0.65rem 0.85rem;
+}
+.edit-dialog .ed-paper-check {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  gap: 0.6rem;
+  cursor: pointer;
+  color: var(--leaf);
+}
+.edit-dialog .ed-paper-check input {
+  accent-color: var(--leaf);
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+}
+.edit-dialog .ed-paper .ed-group {
+  padding: 0.85rem 0 0.25rem;
+  gap: 0.8rem;
+}
+.edit-dialog .ed-paper select {
+  color: var(--ink);
+  border: 1px solid #bbc9c2;
+  border-radius: 0.55rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem;
+  min-height: 2.86rem;
+  background: var(--paper);
+  font: 400 1rem/1.46 var(--sans);
+}
+@media (max-width: 32rem) {
+  .edit-dialog .ed-paper .ed-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,7 +3,8 @@ import type { Entry } from './types';
 
 const base = 'https://kombunjdtuxlruryxhpb.supabase.co';
 const key = 'sb_publishable_cPITPTtjIWNW9_mXfhiGuA_u2Vyklf0'; // Public browser key. Server policies protect records and objects.
-const storageKey = 'jt-carnet-v1';
+const storageKey = 'jt-carnet-v2';
+sessionStorage.removeItem('jt-carnet-v1');
 const db = createClient(base, key, {
   auth: {
     storage: sessionStorage,
@@ -55,44 +56,110 @@ export const signedOut = (onExit: () => void) =>
   db.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') onExit();
   }).data.subscription;
-export async function login(email: string, password: string, code?: string) {
-  if (code) {
-    const res = await fetch(base + '/functions/v1/activate-library', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: key },
-      body: JSON.stringify({ email, password, code }),
-      referrerPolicy: 'no-referrer',
-      cache: 'no-store',
-    });
-    if (!res.ok || !(await res.json()).ok) throw Error('Activation refusée.');
-  }
+export async function login(email: string, password: string) {
   const { data, error } = await db.auth.signInWithPassword({ email, password });
   if (error || !data.user) throw Error('Connexion impossible.');
   return data.user;
 }
 export async function restore() {
-  const local = await db.auth.getSession();
-  if (!local.data.session) return null;
-  const { data, error } = await db.auth.getUser();
-  if (error || !data.user) return null;
-  return data.user;
+  const { data } = await db.auth.getSession();
+  if (!data.session) return null;
+  const checked = await db.auth.getUser();
+  return checked.error ? null : checked.data.user;
 }
 export async function logout() {
+  // Hide sensitive content immediately even if revocation cannot reach the service.
+  document.getElementById('library')?.setAttribute('hidden', '');
+  const finish = () => {
+    sessionStorage.removeItem(storageKey);
+    location.replace('/bibliotheque/');
+  };
+  const timeout = window.setTimeout(finish, 3500);
   try {
     await db.auth.signOut({ scope: 'local' });
   } finally {
-    sessionStorage.removeItem(storageKey);
-    location.replace('/bibliotheque/');
+    window.clearTimeout(timeout);
+    finish();
   }
 }
+export async function revokeOthers() {
+  const { error } = await db.auth.signOut({ scope: 'others' });
+  if (error) throw Error('Impossible de déconnecter les autres appareils.');
+}
 export async function changePassword(email: string, password: string, replacement: string) {
-  if (Array.from(replacement).length < 12 || new TextEncoder().encode(replacement).length > 72)
-    throw Error('Utilise au moins 12 caractères et au maximum 72 octets.');
-  await login(email, password);
-  const { error } = await db.auth.updateUser({ password: replacement });
-  if (error)
-    throw Error('Impossible de modifier le mot de passe. Choisis un nouveau mot de passe différent.');
-  await db.auth.signOut({ scope: 'others' });
+  if (
+    Array.from(replacement).length < 15 ||
+    new TextEncoder().encode(replacement).length > 72 ||
+    password === replacement
+  )
+    throw Error('Mot de passe non valide.');
+  // Never overwrite the verified AAL2 session with a password-only session.
+  const check = createClient(base, key, {
+    auth: {
+      storageKey: 'jt-password-check',
+      persistSession: false,
+      detectSessionInUrl: false,
+      autoRefreshToken: false,
+    },
+  });
+  const result = await check.auth.signInWithPassword({ email, password });
+  if (result.error || !result.data.user) throw Error('Mot de passe actuel incorrect.');
+  await check.auth.signOut({ scope: 'local' });
+  const { error } = await db.auth.updateUser({ current_password: password, password: replacement });
+  if (error) throw Error('Modification impossible.');
+  const revocation = await db.auth.signOut({ scope: 'others' });
+  return !revocation.error;
+}
+export type Device = { id: string; name: string };
+export type Setup = { id: string; qr: string; secret: string };
+export async function devices(): Promise<Device[]> {
+  const { data, error } = await db.auth.mfa.listFactors();
+  if (error) throw Error('Vérification des appareils indisponible.');
+  return data.totp.map((f, i) => ({ id: f.id, name: f.friendly_name || 'Application ' + (i + 1) }));
+}
+export async function beginSetup(backup: boolean): Promise<Setup> {
+  const factors = await db.auth.mfa.listFactors();
+  if (factors.error || (backup ? factors.data.totp.length !== 1 : factors.data.totp.length !== 0))
+    throw Error('Appareils à actualiser.');
+  // Only clear unfinished pairings from this single-user app when explicitly restarting setup.
+  for (const f of factors.data.all.filter(
+    (x) => x.factor_type === 'totp' && x.status === 'unverified' && x.friendly_name?.startsWith('JT · '),
+  )) {
+    await db.auth.mfa.unenroll({ factorId: f.id });
+  }
+  const { data, error } = await db.auth.mfa.enroll({
+    factorType: 'totp',
+    issuer: 'Jeremy Torrent',
+    friendlyName:
+      'JT · ' + (backup ? 'Secours' : 'Bibliothèque') + ' ' + crypto.randomUUID().slice(0, 5),
+  });
+  if (error || !data?.totp) throw Error('Configuration impossible.');
+  const raw = data.totp.qr_code;
+  if (!raw.startsWith('data:image/svg+xml;')) throw Error('Image invalide.');
+  const svg = raw.slice(raw.indexOf(',') + 1);
+  const qr = svg.trimStart().startsWith('<')
+    ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    : raw;
+  return { id: data.id, qr, secret: data.totp.secret };
+}
+export async function forget(id: string) {
+  const { error } = await db.auth.mfa.unenroll({ factorId: id });
+  if (error) throw Error('Impossible de retirer cet appareil.');
+}
+export async function verifyCode(factorId: string, code: string) {
+  if (!/^\d{6}$/.test(code)) throw Error('Saisis les six chiffres.');
+  const { error } = await db.auth.mfa.challengeAndVerify({ factorId, code });
+  if (error) throw Error('Code refusé ou expiré.');
+}
+export async function elevated() {
+  const { data, error } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) throw Error('Session indisponible.');
+  return data.currentLevel === 'aal2';
+}
+export async function touch() {
+  const { data, error } = await db.rpc('library_touch');
+  if (error || typeof data !== 'number') throw Error('Session inaccessible.');
+  return data;
 }
 export async function list() {
   const entries: Entry[] = [];

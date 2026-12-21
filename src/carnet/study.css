@@ -1,0 +1,127 @@
+.study {
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+}
+.study .study-tools {
+  justify-content: space-between;
+}
+.study-mode {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  background: var(--wash);
+  border-radius: 0.7rem;
+}
+.study-mode button {
+  min-height: 2.55rem;
+  padding: 0.4rem 0.85rem;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.94rem;
+  border-radius: 0.52rem;
+}
+.study-mode button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--leaf);
+  box-shadow: 0 1px 4px #16382a1c;
+}
+.study-mode span {
+  background: #dfeee6;
+  color: #1c5947;
+  border-radius: 2rem;
+  padding: 0.1rem 0.48rem;
+  font-size: 0.81rem;
+  font-variant-numeric: tabular-nums;
+}
+.study .study-tools select {
+  max-width: min(19rem, 100%);
+}
+.study-caption,
+.study-next,
+.study-header {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.study-caption,
+.study-next {
+  margin-top: 1.2rem;
+}
+.study-next,
+.study-header,
+.study-grade span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.study-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.study-next time {
+  color: var(--ink);
+  font-weight: 600;
+}
+.study h2:focus {
+  outline: none;
+}
+.study .study-card h2 {
+  margin: 1.4rem 0 1.6rem;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1.32;
+  white-space: pre-wrap;
+}
+.study-answer {
+  border-top: 1px solid var(--line);
+  padding-top: 1.35rem;
+  margin-bottom: 1.5rem;
+}
+.study .study-answer p {
+  white-space: pre-wrap;
+  margin: 0.5rem 0;
+  line-height: 1.7;
+}
+.study-answer .text-action {
+  padding-right: 0;
+}
+.study-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.study-grade button {
+  flex-direction: column;
+  gap: 0.16rem;
+  padding: 0.72rem 0.3rem;
+}
+.study-grade small {
+  font-size: 0.82rem;
+  font-weight: 450;
+}
+.study .study-finish {
+  text-align: center;
+}
+.study .study-finish > svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--leaf);
+}
+.study .study-finish h2 {
+  margin-top: 0.5rem;
+}
+.study .study-finish button {
+  margin-top: 0.65rem;
+}
+@media (max-width: 36rem) {
+  .study-mode,
+  .study .study-tools select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .study-mode button {
+    padding-inline: 0.3rem;
+    flex: 1 1 auto;
+  }
+  .study-grade {
+    gap: 0.5rem;
+  }
+}
