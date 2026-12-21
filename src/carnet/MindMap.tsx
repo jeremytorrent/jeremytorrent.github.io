@@ -1,3 +1,4 @@
+import { displayTitle } from './types.ts';
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Minus, Plus, Search, X } from 'lucide-react';
 import type { Entry } from './types';
@@ -21,7 +22,7 @@ type Branch = {
   why: string;
 };
 
-const order = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
+const order = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
 const clean = (s: string) =>
   s
     .toLowerCase()
@@ -30,13 +31,13 @@ const clean = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const domainId = (domain: string) => 'domain:' + domain;
-const domainName = (domain: string) => domain || 'Sans domaine';
+const domainName = (domain: string) => domain || 'Unclassified';
 const byline = (item: Entry) => {
   const names = item.authors.split(' · ');
   const first = names[0]?.split(',')[0]?.trim() ?? '';
   return [item.year, first && first + (names.length > 1 ? ' et al.' : '')].filter(Boolean).join(' · ');
 };
-const quantity = (n: number) => n.toLocaleString('fr-CH') + (n === 1 ? ' fiche' : ' fiches');
+const quantity = (n: number) => n.toLocaleString('en-US') + (n === 1 ? ' card' : ' cards');
 
 // Use equal-height rows instead of a force simulation so importing a new article never
 // makes labels collide. The narrow layout turns the central node into a tree root.
@@ -106,7 +107,13 @@ function FindNode({ items, pick }: { items: Entry[]; pick: (id: string) => void 
   const hits = tokens.length
     ? items.filter((item) => {
         const s = clean(
-          [item.title, item.authors, item.year, ...item.links.map((l) => l.url)].join(' '),
+          [
+            displayTitle(item),
+            item.title,
+            item.authors,
+            item.year,
+            ...item.links.map((l) => l.url),
+          ].join(' '),
         );
         return tokens.every((t) => s.includes(t));
       })
@@ -121,8 +128,8 @@ function FindNode({ items, pick }: { items: Entry[]; pick: (id: string) => void 
         <Search aria-hidden="true" />
         <input
           type="search"
-          aria-label="Centrer la carte sur une fiche"
-          placeholder="Rechercher un titre, un auteur ou un DOI…"
+          aria-label="Center the map on a card"
+          placeholder="Search by title, author, or DOI…"
           value={query}
           onChange={(e) => {
             type(e.currentTarget.value);
@@ -137,14 +144,14 @@ function FindNode({ items, pick }: { items: Entry[]; pick: (id: string) => void 
           }}
         />
         {query && (
-          <button type="button" aria-label="Effacer la recherche" onClick={reset}>
+          <button type="button" aria-label="Clear search" onClick={reset}>
             <X />
           </button>
         )}
       </div>
       {tokens.length > 0 && (
         <div className="mm-hits">
-          <p role="status">{hits.length ? quantity(hits.length) : 'Aucune fiche trouvée.'}</p>
+          <p role="status">{hits.length ? quantity(hits.length) : 'No cards found.'}</p>
           {hits.slice(0, limit).map((item) => (
             <button
               key={item.id}
@@ -154,13 +161,13 @@ function FindNode({ items, pick }: { items: Entry[]; pick: (id: string) => void 
               }}
             >
               <span>
-                {item.title}
+                {displayTitle(item)}
                 <small>{[byline(item), domainName(item.domain)].filter(Boolean).join(' · ')}</small>
               </span>
               <ArrowRight aria-hidden="true" />
             </button>
           ))}
-          {hits.length > limit && <button onClick={() => show(limit + 20)}>Afficher la suite</button>}
+          {hits.length > limit && <button onClick={() => show(limit + 20)}>Show more</button>}
         </div>
       )}
     </div>
@@ -189,23 +196,23 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
   const group = groups.get(focus);
   const overview = !current && !group;
   const topic = current?.domain ?? group?.[0]?.domain ?? '';
-  const title = current?.title ?? (group ? domainName(topic) : 'Bibliothèque');
+  const title = current ? displayTitle(current) : group ? domainName(topic) : 'Library';
   const branches = useMemo<Branch[]>(() => {
     if (current) {
       const linked = new Set(current.related);
       for (const item of items) if (item.related.includes(current.id)) linked.add(item.id);
       return discovery.neighbors(current.id, linked.size + 24).map(({ item, manual, reasons }) => ({
         id: item.id,
-        label: item.title,
+        label: displayTitle(item),
         item,
         kind: manual ? 'manual' : 'near',
-        why: reasons.join(' · ') || (manual ? 'Lien manuel' : 'Proximité thématique'),
+        why: reasons.join(' · ') || (manual ? 'Manual link' : 'Shared topics'),
       }));
     }
     if (group) {
       return [...group]
-        .sort((a, b) => order.compare(b.year, a.year) || order.compare(a.title, b.title))
-        .map((item) => ({ id: item.id, label: item.title, item, kind: 'group', why: '' }));
+        .sort((a, b) => order.compare(b.year, a.year) || order.compare(displayTitle(a), displayTitle(b)))
+        .map((item) => ({ id: item.id, label: displayTitle(item), item, kind: 'group', why: '' }));
     }
     return [...groups]
       .map(([id, members]) => ({
@@ -248,7 +255,10 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
   useLayoutEffect(() => {
     const box = frame.current;
     if (!box) return;
-    const center = viewport.current ?? { x: layout.width / 2, y: width < 625 ? 0 : layout.height / 2 };
+    const center = viewport.current ?? {
+      x: layout.width / 2,
+      y: width < 625 ? 0 : layout.height / 2,
+    };
     box.scrollTo(center.x * scale - box.clientWidth / 2, center.y * scale - box.clientHeight / 2);
     viewport.current = null;
   }, [scale, page, restricted, width, layout.height, layout.width]);
@@ -288,7 +298,7 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
   const controls = pageCount > 1 && (
     <div className="mm-pages">
       <button
-        aria-label="Page précédente"
+        aria-label="Previous page"
         disabled={!page}
         onClick={() => setPages({ ...pages, [pageKey]: page - 1 })}
       >
@@ -298,7 +308,7 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
         {page + 1} / {pageCount}
       </span>
       <button
-        aria-label="Page suivante"
+        aria-label="Next page"
         disabled={page === pageCount - 1}
         onClick={() => setPages({ ...pages, [pageKey]: page + 1 })}
       >
@@ -308,12 +318,12 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
   );
 
   return (
-    <section className="mm" aria-label="Carte des fiches">
+    <section className="mm" aria-label="Mind map">
       <FindNode items={items} pick={onFocus} />
       <div className="mm-bar">
-        <nav aria-label="Niveaux de la carte">
+        <nav aria-label="Map navigation">
           <button disabled={overview} onClick={() => onFocus('')}>
-            Tous les domaines
+            All domains
           </button>
           {!overview && (
             <>
@@ -325,17 +335,13 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
           )}
         </nav>
         <div className="mm-zoom" role="group" aria-label="Zoom">
-          <button disabled={scale <= 0.5} aria-label="Réduire" onClick={() => changeZoom(scale - 0.25)}>
+          <button disabled={scale <= 0.5} aria-label="Zoom out" onClick={() => changeZoom(scale - 0.25)}>
             <Minus />
           </button>
-          <button
-            title="Réinitialiser le zoom"
-            aria-label="Réinitialiser le zoom"
-            onClick={() => changeZoom(1)}
-          >
-            {Math.round(100 * scale)} %
+          <button title="Reset zoom" aria-label="Reset zoom" onClick={() => changeZoom(1)}>
+            {Math.round(100 * scale)}%
           </button>
-          <button disabled={scale >= 2.5} aria-label="Agrandir" onClick={() => changeZoom(scale + 0.25)}>
+          <button disabled={scale >= 2.5} aria-label="Zoom in" onClick={() => changeZoom(scale + 0.25)}>
             <Plus />
           </button>
         </div>
@@ -343,12 +349,12 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
       {current && (
         <div className="mm-active">
           <div>
-            <h2>{current.title}</h2>
+            <h2>{displayTitle(current)}</h2>
             <p>{byline(current)}</p>
           </div>
           <button className="basic" onClick={() => go(current.id)}>
             <BookOpen />
-            Ouvrir la fiche
+            Open card
           </button>
         </div>
       )}
@@ -357,23 +363,23 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
           <div className="mm-key">
             <span>
               <i />
-              Liens manuels
+              Manual links
             </span>
             <span>
               <i />
-              Proximité thématique
+              Shared topics
             </span>
             {manual.length > 0 && (
               <button aria-pressed={restricted} onClick={() => filter(!restricted)}>
-                {restricted ? 'Voir aussi les suggestions' : 'Mes liens uniquement'}
+                {restricted ? 'Include suggestions' : 'My links only'}
               </button>
             )}
           </div>
         ) : (
           <span>
             {overview
-              ? 'Choisis un domaine pour explorer ses fiches.'
-              : quantity(nodes.length) + ' · Les plus récentes en premier'}
+              ? 'Choose a domain to explore its cards.'
+              : quantity(nodes.length) + ' · Newest first'}
           </span>
         )}
         {controls}
@@ -382,7 +388,7 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
         className="mm-frame"
         ref={frame}
         tabIndex={scale > 1 ? 0 : -1}
-        aria-label="Carte interactive"
+        aria-label="Interactive mind map"
         role="region"
         data-zoom={scale > 1}
         style={{ height: Math.ceil(layout.height * Math.min(1, scale)) + 2 }}
@@ -416,15 +422,15 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
             <div className="mm-hub" style={layout.root}>
               <small>
                 {overview
-                  ? groups.size + (groups.size === 1 ? ' domaine' : ' domaines')
+                  ? groups.size.toLocaleString('en-US') + (groups.size === 1 ? ' domain' : ' domains')
                   : current
                     ? byline(current) || current.kind
-                    : 'Domaine'}
+                    : 'Domain'}
               </small>
               <strong>{title}</strong>
               {current ? (
                 <button onClick={() => go(current.id)}>
-                  Ouvrir <ArrowRight />
+                  Open <ArrowRight />
                 </button>
               ) : (
                 <span>{quantity(group?.length ?? items.length)}</span>
@@ -442,7 +448,7 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
                 >
                   {meta && <small>{meta}</small>}
                   <strong>{node.label}</strong>
-                  {node.count !== undefined && <b>{node.count}</b>}
+                  {node.count !== undefined && <b>{node.count.toLocaleString('en-US')}</b>}
                   {node.why && <span>{node.why}</span>}
                 </button>
               );
@@ -452,30 +458,26 @@ export default function MindMap({ items, discovery, focus, onFocus, go }: Props)
       </div>
       {current && !branches.length && (
         <p className="mm-note">
-          Aucun lien repéré. Tu peux relier cette fiche à une autre dans l’éditeur.
+          No connections found. You can link this card to another one in the editor.
         </p>
       )}
       {current && !!branches.length && (
         <>
           {visible.some((node) => node.kind === 'near') && (
             <p className="mm-note">
-              Les pointillés indiquent les termes ou thèmes en commun. Pour vérifier une citation,
-              consulte la bibliographie de l’article.
+              Dotted lines show shared terms or topics. To verify a citation, check the article’s
+              reference list.
             </p>
           )}
           <details className="mm-detail">
-            <summary>Voir les titres complets et les liens de cette page</summary>
+            <summary>Show full titles and connections on this page</summary>
             {visible.map((node) => (
               <div key={node.id}>
                 <button onClick={() => onFocus(node.id)}>
                   {node.label}
                   <small>{node.why}</small>
                 </button>
-                <button
-                  className="round"
-                  aria-label={'Ouvrir ' + node.label}
-                  onClick={() => go(node.id)}
-                >
+                <button className="round" aria-label={'Open ' + node.label} onClick={() => go(node.id)}>
                   <BookOpen />
                 </button>
               </div>

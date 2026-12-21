@@ -51,10 +51,10 @@ export function doiKey(raw: string) {
 }
 
 // Parse citations, tables and text exports locally. Delimiters such as a CSV
-// semicolon or URL query must never concatenate a neighbouring field to a DOI.
+// semicolon or URL query must never concatenate a neighboring field to a DOI.
 export function extractDOIs(source: string) {
-  if (source.length > maxSize) throw Error('Limite le texte à 5 Mo.');
-  if (source.includes('\u0000')) throw Error('Utilise un fichier texte ou CSV en UTF-8.');
+  if (source.length > maxSize) throw Error('Use no more than 5 MB of text.');
+  if (source.includes('\u0000')) throw Error('Use a UTF-8 text or CSV file.');
   const ids = new Set<string>();
   let repeated = 0,
     ignored = 0;
@@ -85,13 +85,18 @@ export function extractDOIs(source: string) {
     }
     ids.add(doi);
     if (ids.size > maxDois)
-      throw Error('Plus de ' + maxDois + ' DOI distincts. Répartis tes références en plusieurs lots.');
+      throw Error(
+        'More than ' +
+          maxDois.toLocaleString('en-US') +
+          ' unique DOIs. Split the references into smaller batches.',
+      );
   }
   return { ids: [...ids], repeated, ignored };
 }
 export function doiInput(s: string) {
   const parsed = extractDOIs(s);
-  if (!parsed.ids.length) throw Error('Aucun DOI reconnu. Vérifie le texte ou essaie un export RIS.');
+  if (!parsed.ids.length)
+    throw Error('No DOIs found. Check the text or try exporting in RIS format.');
   return parsed.ids;
 }
 
@@ -141,7 +146,7 @@ function metadata(r: {
   urls?: string[];
 }): Metadata {
   const title = text(r.title);
-  if (!title) throw Error('Titre absent');
+  if (!title) throw Error('Missing title.');
   const source = [
     text(r.venue),
     [text(r.volume), r.issue ? '(' + text(r.issue) + ')' : ''].join(''),
@@ -171,7 +176,7 @@ function metadata(r: {
     body: [
       title.length > 300 ? clipped(title, 5000) : '',
       clipped(source, 1000),
-      abstract.length > 2400 ? '## Résumé intégral\n' + clipped(abstract, 50000) : '',
+      abstract.length > 2400 ? '## Full abstract\n' + clipped(abstract, 50000) : '',
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -183,9 +188,9 @@ function metadata(r: {
 }
 
 export function fromRIS(source: string) {
-  if (source.length > maxSize) throw Error('Limite le fichier à 5 Mo.');
+  if (source.length > maxSize) throw Error('Use a file no larger than 5 MB.');
   if (!source.trim() || source.includes('\u0000') || source.includes('\uFFFD'))
-    throw Error('Utilise un export RIS non vide, encodé en UTF-8.');
+    throw Error('Use a nonempty RIS file saved in UTF-8.');
   let fields = new Map<string, string[]>(),
     last = '',
     ignored = 0;
@@ -193,7 +198,7 @@ export function fromRIS(source: string) {
   function finish() {
     if (!fields.size) return;
     if (results.length + ignored >= maxRefs)
-      throw Error('Exporte au maximum ' + maxRefs + ' références par fichier.');
+      throw Error('Export up to ' + maxRefs.toLocaleString('en-US') + ' references per file.');
     const all = (k: string) => fields.get(k) ?? [];
     const first = (...keys: string[]) => keys.map((k) => all(k)[0]).find(Boolean) ?? '';
     const title = first('TI', 'T1', 'CT');
@@ -205,13 +210,13 @@ export function fromRIS(source: string) {
           title,
           kind:
             kind === 'BOOK'
-              ? 'Livre'
+              ? 'Book'
               : kind === 'CHAP'
-                ? 'Chapitre'
+                ? 'Chapter'
                 : kind === 'THES'
-                  ? 'Thèse'
+                  ? 'Dissertation'
                   : kind === 'RPRT'
-                    ? 'Rapport'
+                    ? 'Report'
                     : 'Article',
           authors: [...all('AU'), ...all('A1')],
           year: first('PY', 'Y1', 'DA'),
@@ -245,7 +250,7 @@ export function fromRIS(source: string) {
   finish();
   if (!results.length)
     throw Error(
-      'Aucune référence avec un titre. Dans Zotero, sélectionne tes articles puis choisis « Exporter » et le format RIS.',
+      'No references with titles found. In Zotero, select the items and export them in RIS format.',
     );
   return { results, ignored };
 }
@@ -275,32 +280,39 @@ type DataCiteWork = {
   types?: { resourceTypeGeneral?: string };
   descriptions?: { description?: string; descriptionType?: string }[];
   subjects?: { subject?: string }[];
-  container?: { title?: string; volume?: string; issue?: string; firstPage?: string; lastPage?: string };
+  container?: {
+    title?: string;
+    volume?: string;
+    issue?: string;
+    firstPage?: string;
+    lastPage?: string;
+  };
 };
 function dataCite(r: DataCiteWork, doi: string) {
   const names: Record<string, string> = {
-    Book: 'Livre',
-    BookChapter: 'Chapitre',
-    Dataset: 'Jeu de données',
-    Dissertation: 'Thèse',
-    Report: 'Rapport',
-    Preprint: 'Prépublication',
-    ConferencePaper: 'Communication',
+    Book: 'Book',
+    BookChapter: 'Chapter',
+    Dataset: 'Dataset',
+    Dissertation: 'Dissertation',
+    Report: 'Report',
+    Preprint: 'Preprint',
+    ConferencePaper: 'Conference paper',
     JournalArticle: 'Article',
-    Software: 'Logiciel',
-    Text: 'Texte',
+    Software: 'Software',
+    Text: 'Text',
   };
   const kind = r.types?.resourceTypeGeneral;
   const title = r.titles?.find((t) => !t.titleType)?.title || r.titles?.[0]?.title || '';
   const subtitle = r.titles?.find((t) => t.titleType === 'Subtitle')?.title ?? '';
   return metadata({
-    title: unique([title, subtitle]).join(' : '),
+    title: unique([title, subtitle]).join(': '),
     kind: kind && Object.hasOwn(names, kind) ? names[kind] : 'Document',
     authors: (r.creators ?? []).map(
       (c) => [c.givenName, c.familyName].filter(Boolean).join(' ') || c.name || '',
     ),
     venue:
-      r.container?.title || (typeof r.publisher === 'string' ? r.publisher : (r.publisher?.name ?? '')),
+      r.container?.title ||
+      (typeof r.publisher === 'string' ? r.publisher : (r.publisher?.name ?? '')),
     volume: r.container?.volume ?? '',
     issue: r.container?.issue ?? '',
     pages: unique([r.container?.firstPage ?? '', r.container?.lastPage ?? '']).join('–'),
@@ -313,9 +325,12 @@ function dataCite(r: DataCiteWork, doi: string) {
 
 // Multiple DOI filters are combined with OR. Keep a single, bounded list
 // request per call and let the caller retry missing records as singletons.
-export async function lookupBatch(ids: string[], signal: AbortSignal): Promise<Map<string, Metadata>> {
+export async function lookupBatch(
+  ids: string[],
+  signal: AbortSignal,
+): Promise<Map<string, Metadata>> {
   signal.throwIfAborted();
-  if (ids.length > batchSize) throw Error('Lot de recherche trop grand.');
+  if (ids.length > batchSize) throw Error('Too many DOIs in this batch.');
   const found = new Map<string, Metadata>();
   const requested = new Set<string>();
   const fields =
@@ -355,7 +370,7 @@ export async function lookupBatch(ids: string[], signal: AbortSignal): Promise<M
 }
 
 export async function lookupDOI(doi: string, signal: AbortSignal): Promise<Metadata> {
-  if (!doi || doiKey(doi) !== doi) throw Error('DOI invalide.');
+  if (!doi || doiKey(doi) !== doi) throw Error('Invalid DOI.');
   const registries = ['https://api.crossref.org/works/', 'https://api.datacite.org/dois/'];
   if (doi.startsWith('10.5281/zenodo.')) registries.reverse();
   for (const base of registries) {
@@ -372,30 +387,34 @@ export async function lookupDOI(doi: string, signal: AbortSignal): Promise<Metad
     const result = await response.json();
     if (base.startsWith('https://api.datacite.org/')) {
       const data: DataCiteWork = result?.data?.attributes;
-      if (doiKey(data?.doi ?? result?.data?.id ?? '') !== doi) throw Error('DOI inattendu.');
+      if (doiKey(data?.doi ?? result?.data?.id ?? '') !== doi)
+        throw Error('The returned DOI doesn’t match the requested DOI.');
       if (!data?.titles?.length) continue;
       return dataCite(data, doi);
     }
     const data: Work = result?.message;
-    if (doiKey(data?.DOI ?? '') !== doi) throw Error('DOI inattendu.');
+    if (doiKey(data?.DOI ?? '') !== doi)
+      throw Error('The returned DOI doesn’t match the requested DOI.');
     if (data?.title?.[0]) return crossref(data, doi);
   }
   throw Error('404');
 }
 function crossref(data: Work, doi: string) {
   return metadata({
-    title: unique([data.title?.[0] ?? '', data.subtitle?.[0] ?? '']).join(' : '),
+    title: unique([data.title?.[0] ?? '', data.subtitle?.[0] ?? '']).join(': '),
     kind:
       data.type === 'book'
-        ? 'Livre'
+        ? 'Book'
         : data.type === 'book-chapter'
-          ? 'Chapitre'
+          ? 'Chapter'
           : data.type === 'dissertation'
-            ? 'Thèse'
+            ? 'Dissertation'
             : data.type === 'report'
-              ? 'Rapport'
+              ? 'Report'
               : 'Article',
-    authors: (data.author ?? []).map((a) => a.name || [a.given, a.family].filter(Boolean).join(' ')),
+    authors: (data.author ?? []).map(
+      (a) => a.name || [a.given, a.family].filter(Boolean).join(' '),
+    ),
     year: String(
       data.issued?.['date-parts']?.[0]?.[0] ?? data.published?.['date-parts']?.[0]?.[0] ?? '',
     ),
@@ -413,7 +432,7 @@ function crossref(data: Work, doi: string) {
 // search string leaves the browser. Never use private notes as a remote query.
 export async function searchCrossref(question: string, signal: AbortSignal): Promise<Metadata[]> {
   const q = question.trim();
-  if (!q || q.length > 500) throw Error('Précise ta recherche en 500 caractères au maximum.');
+  if (!q || q.length > 500) throw Error('Enter a search query of up to 500 characters.');
   const url = new URL('https://api.crossref.org/works');
   url.searchParams.set('query.bibliographic', q);
   url.searchParams.set('filter', 'type:journal-article');
@@ -429,13 +448,18 @@ export async function searchCrossref(question: string, signal: AbortSignal): Pro
     referrerPolicy: 'no-referrer',
     cache: 'no-store',
   });
-  if (!response.ok) throw Error('Crossref indisponible');
+  if (!response.ok) throw Error('Crossref is unavailable.');
   const records = (await response.json())?.message?.items;
-  if (!Array.isArray(records)) throw Error('Réponse Crossref incomplète');
+  if (!Array.isArray(records)) throw Error('The response from Crossref was incomplete.');
   const results = new Map<string, Metadata>();
   for (const record of records.slice(0, 30)) {
     const doi = typeof record?.DOI === 'string' && doiKey(record.DOI);
-    if (!doi || results.has(doi) || !Array.isArray(record.title) || typeof record.title[0] !== 'string')
+    if (
+      !doi ||
+      results.has(doi) ||
+      !Array.isArray(record.title) ||
+      typeof record.title[0] !== 'string'
+    )
       continue;
     try {
       results.set(doi, crossref(record, doi));

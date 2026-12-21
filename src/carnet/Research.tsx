@@ -1,3 +1,4 @@
+import { displayTitle } from './types.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, Copy, FilePlus, Network, Search, X } from 'lucide-react';
 import type { Entry } from './types';
@@ -18,9 +19,9 @@ type Props = {
 };
 
 const examples = [
-  'Comment les entraîneurs attribuent-ils les opportunités de développement aux athlètes en situation d’incertitude ?',
-  'Les indicateurs de performance changent-ils les choix des fédérations sportives ?',
-  'Comment le transfert universitaire influence-t-il le temps de jeu en NCAA ?',
+  'How do coaches decide which athletes get development opportunities when outcomes are uncertain?',
+  'Do performance metrics influence decisions at sports federations?',
+  'How does transferring schools affect playing time for NCAA athletes?',
 ];
 const doi = (e: Metadata) => e.links.map((l) => doiKey(l.url)).find(Boolean) ?? '';
 const byline = (e: Metadata) => [e.authors, e.year].filter(Boolean).join(' · ');
@@ -28,7 +29,7 @@ function journal(e: Entry) {
   if (e.paper?.venue || e.watch?.venue) return e.paper?.venue || e.watch?.venue;
   // Only use a bibliographic line from imported metadata. Do not copy private prose.
   const first = e.body
-    .split(/^## Notice d’origine\s+/m)[1]
+    .split(/^## (?:Original reference|Notice d[’']origine)\s+/m)[1]
     ?.split('\n')[0]
     ?.trim();
   return first &&
@@ -87,9 +88,7 @@ function CrossrefPanel({
       if (controller.current === job) show(matches);
     } catch {
       if (controller.current === job)
-        alert(
-          'Crossref ne répond pas. Tu peux relancer la recherche ou continuer dans ta bibliothèque.',
-        );
+        alert('Crossref isn’t responding. Try again or keep searching your library.');
     } finally {
       window.clearTimeout(timer);
       if (controller.current === job) controller.current = null;
@@ -98,10 +97,10 @@ function CrossrefPanel({
   }
   return (
     <details className="rq-outside">
-      <summary>Élargir la recherche à Crossref</summary>
+      <summary>Search beyond your library with Crossref</summary>
       <p>
-        Seul le texte ci-dessous sera envoyé à Crossref. Pour les publications anglophones, essaie
-        quelques mots-clés en anglais.
+        Only the text below goes to Crossref. For best results, try a few keywords in the language of the
+        publications you’re looking for.
       </p>
       <form
         onSubmit={(e) => {
@@ -111,7 +110,7 @@ function CrossrefPanel({
       >
         <input
           type="text"
-          aria-label="Recherche à envoyer à Crossref"
+          aria-label="Search terms to send to Crossref"
           value={text}
           maxLength={500}
           disabled={busy}
@@ -123,7 +122,7 @@ function CrossrefPanel({
           }}
         />
         <button className="basic" type="submit" disabled={!text.trim() || busy}>
-          {busy ? 'Recherche…' : 'Interroger Crossref'}
+          {busy ? 'Searching…' : 'Search Crossref'}
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -131,10 +130,10 @@ function CrossrefPanel({
         <>
           <p role="status">
             {found.length === 0
-              ? 'Aucun résultat. Essaie une autre formulation.'
+              ? 'No results. Try different search terms.'
               : fresh.length === 0
-                ? 'Toutes les références proposées figurent déjà dans ta bibliothèque.'
-                : `${fresh.length} référence${fresh.length !== 1 ? 's' : ''} hors de ta bibliothèque sur ${found.length}. Vérifie les titres avant l’import.`}
+                ? 'All of these references are already in your library.'
+                : `Showing ${fresh.length} new reference${fresh.length === 1 ? '' : 's'} out of ${found.length} result${found.length === 1 ? '' : 's'}. Check the titles before importing.`}
           </p>
           {fresh.length > 0 && (
             <div className="rq-external">
@@ -170,7 +169,7 @@ function CrossrefPanel({
               disabled={!chosen.length}
               onClick={() => importDois(chosen.join('\n'))}
             >
-              Préparer l’import ({chosen.length})
+              Prepare import ({chosen.length})
             </button>
           )}
         </>
@@ -210,7 +209,7 @@ function QuestionSession({
     [discovery, question, items.length],
   );
   const domains = [...new Set(all.map((m) => m.item.domain).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, 'fr'),
+    a.localeCompare(b, 'en-US'),
   );
   const picked = all.filter((m) => chosen.has(m.item.id));
   const onlyPicked = selectionOnly && picked.length > 0;
@@ -243,12 +242,12 @@ function QuestionSession({
       say(message);
       copyManually('');
     } catch {
-      say('Sélectionne le texte pour le copier.');
+      say('Select the text to copy it.');
       copyManually(value);
     }
   }
   return (
-    <section className="rq" aria-label="Question de recherche">
+    <section className="rq" aria-label="Research question">
       <form
         className="rq-query"
         onSubmit={(e) => {
@@ -256,28 +255,28 @@ function QuestionSession({
           if (draft.trim()) submit(draft.trim());
         }}
       >
-        <label htmlFor="rq-text">Quelle est ta question de recherche ?</label>
+        <label htmlFor="rq-text">What’s your research question?</label>
         <textarea
           id="rq-text"
           value={draft}
           rows={3}
           maxLength={1500}
-          placeholder="Pose ta question en français ou en anglais…"
+          placeholder="Enter your research question…"
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.currentTarget.form?.requestSubmit();
           }}
         />
         <div className="rq-flex">
-          <small>Recherche dans tes fiches, sans appel à l’API OpenAI.</small>
+          <small>Search your cards locally without using the OpenAI API.</small>
           <button className="solid" disabled={!draft.trim()} type="submit">
-            <Search /> Trouver des références
+            <Search /> Find references
           </button>
         </div>
       </form>
       {!question ? (
         <div className="rq-samples">
-          <h2>Exemples de questions</h2>
+          <h2>Sample questions</h2>
           {examples.map((example) => (
             <button
               key={example}
@@ -294,13 +293,13 @@ function QuestionSession({
       ) : (
         <>
           {draft.trim() !== question && (
-            <p className="rq-help">Résultats de la recherche précédente pour « {question} »</p>
+            <p className="rq-help">Showing results for your previous question “{question}”</p>
           )}
           <div className="rq-flex rq-filter">
-            <h2>Dans ma bibliothèque</h2>
+            <h2>In my library</h2>
             <div className="rq-controls">
               <select
-                aria-label="Limiter au domaine"
+                aria-label="Filter by domain"
                 value={area}
                 disabled={onlyPicked}
                 onChange={(e) => {
@@ -309,7 +308,7 @@ function QuestionSession({
                   resetCopy();
                 }}
               >
-                <option value="">Tous les domaines</option>
+                <option value="">All domains</option>
                 {domains.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -319,8 +318,8 @@ function QuestionSession({
               <input
                 type="text"
                 inputMode="numeric"
-                placeholder="Depuis…"
-                aria-label="Année minimale"
+                placeholder="From year"
+                aria-label="Earliest publication year"
                 maxLength={4}
                 value={from}
                 disabled={onlyPicked}
@@ -334,31 +333,31 @@ function QuestionSession({
           </div>
           <p className="rq-help" role="status">
             {results.length === 0
-              ? 'Aucune correspondance. Essaie un autre terme ou élargis les filtres.'
+              ? 'No matches. Try a different term or broaden your filters.'
               : onlyPicked
-                ? 'Ta sélection pour cette question.'
-                : `${page.length} sur ${results.length} référence${results.length !== 1 ? 's' : ''}, par pertinence. Les termes sous chaque titre expliquent le rapprochement.`}
+                ? 'Your selections for this question.'
+                : `Showing ${page.length.toLocaleString('en-US')} of ${results.length.toLocaleString('en-US')} reference${results.length === 1 ? '' : 's'}, ranked by relevance. The terms under each title show why it matched.`}
           </p>
           {(page.length > 0 || picked.length > 0) && (
             <div className="rq-export">
               <div className="rq-controls">
                 <button className="basic" onClick={() => save(question, bibliography, list)}>
                   <FilePlus />
-                  Créer une bibliographie ({bibliography.length})
+                  Create bibliography ({bibliography.length.toLocaleString('en-US')})
                 </button>
-                <button className="text-action" onClick={() => void copy(list, 'Liste copiée.')}>
+                <button className="text-action" onClick={() => void copy(list, 'List copied.')}>
                   {' '}
                   <Copy />
-                  Copier la liste
+                  Copy list
                 </button>
                 {bibliography.some(doi) && (
                   <button
                     className="text-action"
                     onClick={() =>
-                      void copy(bibliography.map(doi).filter(Boolean).join('\n'), 'DOI copiés.')
+                      void copy(bibliography.map(doi).filter(Boolean).join('\n'), 'DOIs copied.')
                     }
                   >
-                    Copier les DOI
+                    Copy DOIs
                   </button>
                 )}
               </div>
@@ -369,7 +368,9 @@ function QuestionSession({
                     aria-pressed={selectionOnly}
                     onClick={() => narrow(!selectionOnly)}
                   >
-                    {selectionOnly ? 'Tous les résultats' : 'Voir ma sélection (' + picked.length + ')'}
+                    {selectionOnly
+                      ? 'All results'
+                      : 'View selection (' + picked.length.toLocaleString('en-US') + ')'}
                   </button>
                   <button
                     className="text-action"
@@ -381,20 +382,20 @@ function QuestionSession({
                     }}
                   >
                     <X />
-                    Tout désélectionner
+                    Clear selection
                   </button>
                 </div>
               ) : (
                 <small>
-                  La liste reprend les résultats affichés. Tu peux aussi choisir les références une par
-                  une.
+                  The list includes all results shown. Select individual references to create a shorter
+                  list.
                 </small>
               )}
               {notice && <p role="status">{notice}</p>}
               {manual && (
                 <textarea
                   readOnly
-                  aria-label="Liste à copier"
+                  aria-label="List to copy"
                   onFocus={(e) => e.target.select()}
                   value={manual}
                   rows={4}
@@ -411,7 +412,7 @@ function QuestionSession({
                 <div>
                   <div className="eyebrow">{[item.domain, item.year].filter(Boolean).join(' · ')}</div>
                   <button className="rq-title" onClick={() => go(item.id)}>
-                    {item.title}
+                    {displayTitle(item)}
                   </button>
                   {item.authors && <div className="rq-author">{item.authors}</div>}
                   {journal(item) && (
@@ -427,11 +428,11 @@ function QuestionSession({
                   <div className="rq-controls">
                     <button className="text-action" onClick={() => go(item.id)}>
                       <BookOpen />
-                      Lire la fiche
+                      Open card
                     </button>
                     <button className="text-action" onClick={() => map(item.id)}>
                       <Network />
-                      Voir les liens
+                      View connections
                     </button>
                     <button
                       className="basic"
@@ -441,10 +442,10 @@ function QuestionSession({
                       {chosen.has(item.id) ? (
                         <>
                           <Check />
-                          Retirer de la liste
+                          Remove from list
                         </>
                       ) : (
-                        'Sélectionner'
+                        'Select'
                       )}
                     </button>
                   </div>
@@ -460,7 +461,7 @@ function QuestionSession({
                 resetCopy();
               }}
             >
-              Afficher {Math.min(10, results.length - page.length)} de plus
+              Show {Math.min(10, results.length - page.length)} more
             </button>
           )}
         </>

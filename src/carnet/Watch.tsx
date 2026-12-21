@@ -16,14 +16,14 @@ import { lastWatch } from './store';
 import './watch.css';
 
 const choices = {
-  inbox: 'À trier',
-  later: 'Plus tard',
-  saved: 'Gardés',
-  dismissed: 'Écartés',
+  inbox: 'Inbox',
+  later: 'Later',
+  saved: 'Saved',
+  dismissed: 'Dismissed',
 } satisfies Record<WatchState, string>;
 const tabs = Object.keys(choices) as WatchState[];
 const stamp = (v: string) =>
-  new Date(v + 'T12:00:00').toLocaleDateString('fr-CH', {
+  new Date(v + 'T12:00:00').toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -56,7 +56,7 @@ export function WatchActions({
     [error, note] = useState('');
   const meta = entry.watch;
   if (!meta || entry.archived) return null;
-  const pdf = link(entry.links.find((l) => l.label === 'PDF en accès libre')?.url);
+  const pdf = link(entry.links.find((l) => l.label === 'Open access PDF')?.url);
   async function move(to: WatchState) {
     if (!meta || busy) return;
     setBusy(true);
@@ -69,7 +69,7 @@ export function WatchActions({
       });
       changed?.(to);
     } catch (e) {
-      note(e instanceof Error ? e.message : 'Impossible de classer cet article.');
+      note(e instanceof Error ? e.message : 'Couldn’t move this article.');
     } finally {
       setBusy(false);
     }
@@ -79,36 +79,36 @@ export function WatchActions({
       {meta.state !== 'saved' && (
         <button className="solid" disabled={busy} onClick={() => void move('saved')}>
           <BookmarkPlus />
-          Garder
+          Save
         </button>
       )}
       {meta.state !== 'later' && (
         <button disabled={busy} onClick={() => void move('later')}>
           <Clock />
-          Plus tard
+          Later
         </button>
       )}
       {meta.state !== 'dismissed' && (
         <button disabled={busy} onClick={() => void move('dismissed')}>
           <X />
-          Écarter
+          Dismiss
         </button>
       )}
       {meta.state !== 'inbox' && (
         <button disabled={busy} onClick={() => void move('inbox')}>
           <ArchiveRestore />
-          Remettre à trier
+          Move to Inbox
         </button>
       )}
       {pdf && (
         <a href={pdf} target="_blank" rel="noopener noreferrer">
           <FileText />
-          PDF libre
+          Open access PDF
         </a>
       )}
       <a href={'https://doi.org/' + meta.doi} target="_blank" rel="noopener noreferrer">
         <ExternalLink />
-        Voir l’article
+        View article
       </a>
       {error && <p role="alert">{error}</p>}
     </div>
@@ -120,12 +120,12 @@ export function WatchDetail({ entry, update }: { entry: Entry; update: Save }) {
   return (
     <section className="watch-detail">
       <div className="eyebrow">
-        Veille du {stamp(meta.week)} · {choices[meta.state]}
+        Week of {stamp(meta.week)} · {choices[meta.state]}
       </div>
       <p>{meta.reason}</p>
       <small>
         {meta.venue} · {stamp(meta.date)} ·{' '}
-        {meta.basis === 'full' ? 'Texte intégral consulté' : 'Fiche fondée sur le résumé'}
+        {meta.basis === 'full' ? 'Based on the full text' : 'Based on the abstract'}
       </small>
       <WatchActions entry={entry} update={update} />
     </section>
@@ -165,7 +165,7 @@ export default function Watch({
     .sort()
     .reverse();
   const topics = Array.from(new Set(pool.map((v) => v.domain).filter(Boolean))).sort((a, b) =>
-    a.localeCompare(b, 'fr'),
+    a.localeCompare(b, 'en-US'),
   );
   const terms = clean(query).trim().split(/\s+/);
   const filtered = pool.filter((v) => {
@@ -191,29 +191,28 @@ export default function Watch({
       (a, b) =>
         b.watch!.week.localeCompare(a.watch!.week) ||
         b.watch!.date.localeCompare(a.watch!.date) ||
-        a.title.localeCompare(b.title),
+        a.title.localeCompare(b.title, 'en-US'),
     );
   return (
-    <section className="watch" aria-label="Veille scientifique">
+    <section className="watch" aria-label="Research alerts">
       <div className="watch-info">
         <CalendarDays aria-hidden />
         <div>
           <strong>
             {run
-              ? 'Dernière recherche le ' +
+              ? 'Last search on ' +
                 stamp(run.run_day) +
                 ' · ' +
                 run.added +
-                (run.added === 1 ? ' nouveauté' : ' nouveautés')
-              : 'Recherche le lundi matin'}
+                (run.added === 1 ? ' new article' : ' new articles')
+              : 'New search every Monday morning'}
           </strong>
           <p>
-            Garde les articles utiles pour les ajouter à tes fiches. Tu peux retrouver les autres dans «
-            Plus tard » ou « Écartés ».
+            Save an article to add it to your cards. You can find the others under Later or Dismissed.
           </p>
         </div>
       </div>
-      <div className="watch-tabs" aria-label="Classement">
+      <div className="watch-tabs" aria-label="Article status">
         {tabs.map((t) => (
           <button
             key={t}
@@ -232,22 +231,22 @@ export default function Watch({
           <Search />
           <input
             type="search"
-            aria-label="Rechercher dans la veille"
-            placeholder="Titre, revue, auteur, DOI…"
+            aria-label="Search research alerts"
+            placeholder="Title, journal, author, or DOI…"
             value={query}
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <select aria-label="Date de la veille" value={week} onChange={(e) => filter(e.target.value)}>
-          <option value="">Toutes les dates</option>
+        <select aria-label="Search date" value={week} onChange={(e) => filter(e.target.value)}>
+          <option value="">All dates</option>
           {weeks.map((d) => (
             <option value={d} key={d}>
               {stamp(d)}
             </option>
           ))}
         </select>
-        <select aria-label="Thème de la veille" value={theme} onChange={(e) => byTheme(e.target.value)}>
-          <option value="">Tous les thèmes</option>
+        <select aria-label="Research topic" value={theme} onChange={(e) => byTheme(e.target.value)}>
+          <option value="">All topics</option>
           {topics.map((t) => (
             <option value={t} key={t}>
               {t}
@@ -269,7 +268,7 @@ export default function Watch({
           <article className="watch-card" key={v.id}>
             <div className="watch-line">
               <span>{v.domain}</span>
-              <span>Veille du {stamp(m.week)}</span>
+              <span>Week of {stamp(m.week)}</span>
             </div>
             <h2>
               <button onClick={() => go(v.id)}>{v.title}</button>
@@ -279,11 +278,11 @@ export default function Watch({
             </div>
             <p>{v.summary}</p>
             <p className="watch-reason">
-              <strong>Intérêt pour ta recherche</strong> {m.reason}
+              <strong>Why this matters for your research</strong> {m.reason}
             </p>
             <div className="watch-open">
-              <button onClick={() => go(v.id)}>Lire la fiche</button>
-              <span>{m.basis === 'full' ? 'Texte intégral consulté' : 'D’après le résumé'}</span>
+              <button onClick={() => go(v.id)}>Open card</button>
+              <span>{m.basis === 'full' ? 'Based on the full text' : 'Based on the abstract'}</span>
             </div>
             <WatchActions
               entry={v}
@@ -291,8 +290,8 @@ export default function Watch({
               changed={(s) =>
                 tell(
                   s === 'saved'
-                    ? 'Article ajouté à tes fiches.'
-                    : 'Article déplacé dans « ' + choices[s] + ' ».',
+                    ? 'Article added to your cards.'
+                    : 'Article moved to ' + choices[s] + '.',
                 )
               }
             />
@@ -304,10 +303,10 @@ export default function Watch({
           <Inbox />
           <h2>
             {query || week || theme
-              ? 'Aucun résultat'
+              ? 'No results'
               : tab === 'inbox'
-                ? 'Rien à trier pour le moment'
-                : 'Aucun article ici'}
+                ? 'Your inbox is empty'
+                : 'No articles here'}
           </h2>
           {query || week || theme ? (
             <button
@@ -318,10 +317,10 @@ export default function Watch({
                 byTheme('');
               }}
             >
-              Effacer les filtres
+              Clear filters
             </button>
           ) : (
-            <p>La prochaine sélection apparaîtra dans « À trier » le lundi matin.</p>
+            <p>New articles will appear in your inbox on Monday morning.</p>
           )}
         </div>
       )}

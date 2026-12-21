@@ -26,7 +26,8 @@ type Props = {
   openEntry: (id: string) => void;
 };
 type Row = { entry: Entry; existing?: boolean };
-const num = (n: number, one: string, plural = one + 's') => n + ' ' + (n === 1 ? one : plural);
+const num = (n: number, one: string, plural = one + 's') =>
+  n.toLocaleString('en-US') + ' ' + (n === 1 ? one : plural);
 
 export default function ImportRefs({ items, saveBatch, close, openEntry, initialDois }: Props) {
   const modal = useRef<HTMLDialogElement>(null),
@@ -69,7 +70,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
     try {
       return extractDOIs(dois);
     } catch (e) {
-      return e instanceof Error ? e.message : 'Vérifie tes DOI.';
+      return e instanceof Error ? e.message : 'Check your DOIs.';
     }
   }, [dois, mode]);
   const reset = mode === 'doi' ? setDois : setRis;
@@ -118,7 +119,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
       if (field !== doiText.current || task.current) return;
       if (!text.trim()) {
         field.focus();
-        setError('Le presse-papiers ne contient pas de texte. Colle tes DOI dans le champ.');
+        setError('Your clipboard is empty. Paste your DOIs in the field.');
         return;
       }
       const value = field.value ? field.value.trimEnd() + '\n' + text : text;
@@ -127,21 +128,20 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
     } catch {
       if (field !== doiText.current || task.current) return;
       field.focus();
-      setError('Colle tes DOI directement dans le champ avec un appui long, Ctrl + V ou ⌘ + V.');
+      setError('Press and hold the field to paste your DOIs, or use Ctrl+V or ⌘+V.');
     }
   }
   async function readFile(file: File) {
     if (task.current) return;
     clear();
-    if (file.size > maxSize)
-      return setError('Le fichier dépasse 5 Mo. Choisis une sélection plus petite.');
+    if (file.size > maxSize) return setError('This file exceeds 5 MB. Choose a smaller file.');
     const job = (task.current = new AbortController());
-    setProgress('Lecture du fichier…');
+    setProgress('Reading file…');
     try {
       const value = await file.text();
       if (!job.signal.aborted) reset(value);
     } catch {
-      setError('Lecture impossible. Colle les références directement.');
+      setError('Couldn’t read this file. Paste the references instead.');
     } finally {
       finish(job);
     }
@@ -178,16 +178,18 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
         const { results, ignored } = fromRIS(source);
         for (const ref of results) add({ ...empty(), ...ref });
         if (ignored)
-          notes.push(num(ignored, 'notice sans titre ignorée', 'notices sans titre ignorées') + '.');
+          notes.push(
+            num(ignored, 'untitled reference skipped', 'untitled references skipped') + '.',
+          );
       } else {
         if (typeof parsed === 'string') throw Error(parsed);
         if (!parsed?.ids.length)
-          throw Error('Aucun DOI reconnu. Vérifie le texte ou essaie un export RIS.');
+          throw Error('No DOIs found. Check the text or try exporting in RIS format.');
         const ids = retry ? missing : parsed.ids;
         if (!retry) {
           repeated = parsed.repeated;
           if (parsed.ignored)
-            notes.push(num(parsed.ignored, 'DOI invalide écarté', 'DOI invalides écartés') + '.');
+            notes.push(num(parsed.ignored, 'invalid DOI skipped', 'invalid DOIs skipped') + '.');
         }
         const pending = ids.filter((id) => !index.dois.has(id));
         const grouped = pending.filter((id) => !id.startsWith('10.5281/zenodo.'));
@@ -223,7 +225,11 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
           } catch (e) {
             const reason = e instanceof Error ? e.message : '';
             networkFailures = reason === '404' ? 0 : networkFailures + 1;
-            if (job.signal.aborted || ['403', '429', '503'].includes(reason) || networkFailures >= 3)
+            if (
+              job.signal.aborted ||
+              ['403', '429', '503'].includes(reason) ||
+              networkFailures >= 3
+            )
               throw e;
           } finally {
             clearTimeout(timer);
@@ -236,11 +242,11 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
               const batch = grouped.slice(start, start + batchSize);
               setFraction((ids.length - pending.length + found.size) / ids.length);
               setProgress(
-                'Recherche groupée · ' +
+                'Looking up DOIs ' +
                   (start + 1) +
-                  ' à ' +
+                  ' to ' +
                   (start + batch.length) +
-                  ' sur ' +
+                  ' of ' +
                   grouped.length +
                   '…',
               );
@@ -253,15 +259,15 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
           for (let i = 0; i < remaining.length; i++) {
             const id = remaining[i];
             setFraction((ids.length - remaining.length + i) / ids.length);
-            setProgress('Recherche individuelle · ' + (i + 1) + ' sur ' + remaining.length + '…');
+            setProgress('Looking up DOI ' + (i + 1) + ' of ' + remaining.length + '…');
             const ref = await request(false, (signal) => lookupDOI(id, signal));
             if (ref) found.set(id, { ...empty(), ...ref });
           }
         } catch {
           notes.push(
             job.signal.aborted
-              ? 'Recherche interrompue.'
-              : 'Service temporairement indisponible. Réessaie plus tard.',
+              ? 'Search stopped.'
+              : 'The service is temporarily unavailable. Try again later.',
           );
         }
         // Keep both successful and unprocessed items in paste order, even after cancellation.
@@ -272,14 +278,14 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
         }
       }
       if (task.current !== job) return;
-      if (repeated) notes.push(num(repeated, 'doublon écarté', 'doublons écartés') + '.');
+      if (repeated) notes.push(num(repeated, 'duplicate skipped', 'duplicates skipped') + '.');
       setMissing(failed);
       setRows(list);
       setSelected(marked);
       setInfo(notes.join(' '));
-      if (!list.length && !failed.length) setError('Aucune référence à afficher.');
+      if (!list.length && !failed.length) setError('No references to display.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Vérifie les références et réessaie.');
+      setError(e instanceof Error ? e.message : 'Check the references and try again.');
     } finally {
       finish(job);
     }
@@ -315,12 +321,12 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
         setFraction(i / chosen.length);
         setProgress(
           batch.length === 1
-            ? 'Enregistrement de la fiche ' + (i + 1) + ' sur ' + chosen.length + '…'
-            : 'Enregistrement des fiches ' +
+            ? 'Saving card ' + (i + 1) + ' of ' + chosen.length + '…'
+            : 'Saving cards ' +
                 (i + 1) +
-                ' à ' +
+                ' to ' +
                 (i + batch.length) +
-                ' sur ' +
+                ' of ' +
                 chosen.length +
                 '…',
         );
@@ -341,7 +347,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
       }
     } catch {
       setError(
-        'Enregistrement interrompu. Les fiches ajoutées sont conservées. Actualise la bibliothèque avant de relancer l’import si la connexion a été coupée.',
+        'The import stopped. Cards already saved remain in your library. If you lost your connection, refresh the library before restarting the import.',
       );
     } finally {
       finish(job);
@@ -370,8 +376,8 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
       }}
     >
       <header>
-        <h2 id="import-heading">Importer des références</h2>
-        <button className="round" aria-label="Fermer" disabled={saving} onClick={dismiss}>
+        <h2 id="import-heading">Import references</h2>
+        <button className="round" aria-label="Close" disabled={saving} onClick={dismiss}>
           <X />
         </button>
       </header>
@@ -380,15 +386,15 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
         {missing.length > 0 && (
           <div className="imp-missing">
             <details>
-              <summary>{num(missing.length, 'DOI à reprendre', 'DOI à reprendre')}</summary>
+              <summary>{num(missing.length, 'unverified DOI', 'unverified DOIs')}</summary>
               <p>
-                Ces DOI restent introuvables ou n’ont pas encore été vérifiés. Tu peux copier cette
-                liste.
+                These DOIs couldn’t be found or haven’t been verified yet. You can copy the list
+                below.
               </p>
               <pre>{missing.join('\n')}</pre>
             </details>
             <button className="basic" disabled={busy} onClick={() => void preview(true)}>
-              Réessayer les DOI manquants
+              Retry missing DOIs
             </button>
           </div>
         )}
@@ -433,11 +439,11 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
               <>
                 <div className="imp-paste">
                   <div className="imp-paste-head">
-                    <label htmlFor="imp-dois">Colle un ou plusieurs DOI</label>
+                    <label htmlFor="imp-dois">Paste one or more DOIs</label>
                     {typeof navigator.clipboard?.readText === 'function' && (
                       <button className="basic" onClick={pasteDOIs}>
                         <ClipboardPaste size={17} aria-hidden="true" />
-                        {dois.trim() ? 'Coller à la suite' : 'Coller'}
+                        {dois.trim() ? 'Paste more' : 'Paste'}
                       </button>
                     )}
                   </div>
@@ -458,8 +464,8 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                     placeholder={'10.1287/orsc.2.1.71\nhttps://doi.org/10.2307/2095101'}
                   />
                   <small id="imp-dois-hint">
-                    Jusqu’à {maxDois} DOI par lot. Tu peux aussi coller des liens ou une bibliographie
-                    complète contenant des DOI.
+                    You can import up to {maxDois.toLocaleString('en-US')} DOIs per batch. You can
+                    also paste links or a complete bibliography with DOIs.
                   </small>
                 </div>
                 {typeof parsed === 'string' ? (
@@ -469,33 +475,37 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                   (parsed.ids.length ? (
                     <details className="imp-detected">
                       <summary>
-                        {num(parsed.ids.length, 'DOI détecté', 'DOI détectés')} sur {maxDois}{' '}
-                        {parsed.repeated > 0 ? ' · ' + num(parsed.repeated, 'doublon') : ''}
+                        {num(parsed.ids.length, 'DOI found', 'DOIs found')} of{' '}
+                        {maxDois.toLocaleString('en-US')} allowed
+                        {parsed.repeated > 0 ? ' · ' + num(parsed.repeated, 'duplicate') : ''}
                       </summary>
                       <pre>{parsed.ids.join('\n')}</pre>
                     </details>
                   ) : (
-                    <small>Aucun DOI détecté. Vérifie le texte ou utilise un fichier RIS.</small>
+                    <small>No DOIs found. Check the text or use a file in RIS format.</small>
                   ))
                 )}
                 <button className="text-action imp-file" onClick={() => picker.current?.click()}>
                   <FileUp size={18} aria-hidden="true" />
-                  Ou choisir un fichier CSV, TSV ou TXT (5 Mo max.)
+                  Choose a CSV, TSV, or TXT file (up to 5 MB)
                 </button>
                 <small>
-                  Ton appareil détecte les DOI. « Prévisualiser » transmet seulement les DOI absents de
-                  ta bibliothèque à Crossref ou DataCite.
+                  Your device identifies the DOIs. When you select Preview, only DOIs missing from
+                  your library go to Crossref or DataCite.
                 </small>
               </>
             ) : (
               <>
-                <p>Dans Zotero, sélectionne tes références, puis exporte-les au format RIS en UTF-8.</p>
+                <p>
+                  In Zotero, select your references and export them in RIS format with UTF-8
+                  encoding.
+                </p>
                 <button className="basic" onClick={() => picker.current?.click()}>
                   <FileUp />
-                  Choisir un fichier RIS
+                  Choose RIS file
                 </button>
                 <label>
-                  Ou colle le texte RIS
+                  Or paste RIS text
                   <textarea
                     rows={4}
                     spellCheck={false}
@@ -507,8 +517,9 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                   />
                 </label>
                 <small>
-                  Lecture locale, jusqu’à {maxRefs} références et 5 Mo. Seules les fiches que tu valides
-                  seront enregistrées. Les fichiers joints et les notes Zotero sont exclus.
+                  Your device reads up to {maxRefs.toLocaleString('en-US')} references per file (5
+                  MB maximum). The library saves only the cards you select and skips attachments and
+                  Zotero notes.
                 </small>
               </>
             )}
@@ -525,13 +536,16 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                   disabled={busy}
                   aria-describedby="imp-study-info"
                 />
-                <label htmlFor="imp-details">Préparer les fiches dès l’import ({doiCount} DOI)</label>
+                <label htmlFor="imp-details">
+                  Prepare cards on import ({num(doiCount, 'DOI')})
+                </label>
                 <small id="imp-study-info">
-                  Avec une clé active dans « Mon espace », OpenAI ou Gemini analyse chaque source
-                  publique disponible. Des frais par DOI peuvent s’appliquer. Sans clé, tu reçois un
-                  guide de lecture. Tes notes et tes PDF privés restent dans la bibliothèque.{' '}
+                  If you’ve activated an API key in Settings, OpenAI or Gemini analyzes the
+                  available public sources. Charges may apply per DOI. Without a key, you get a
+                  study guide when a public source is available. Your private notes and PDFs stay in
+                  your library.{' '}
                   {doiCount >= 20 &&
-                    'Un gros lot peut prendre plusieurs heures. Tu peux quitter la page après confirmation de l’enregistrement.'}
+                    'Large batches can take several hours. You can leave this page once the library confirms that your cards are saved.'}
                 </small>
                 <input
                   id="imp-chat"
@@ -541,27 +555,29 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                   disabled={busy}
                   aria-describedby="imp-chat-info"
                 />
-                <label htmlFor="imp-chat">Ajouter ces DOI à ma sélection ChatGPT</label>
+                <label htmlFor="imp-chat">
+                  Add {doiCount === 1 ? 'this DOI' : 'these DOIs'} to my ChatGPT selection
+                </label>
                 <small id="imp-chat-info">
-                  Facultatif. Pour les approfondir dans la conversation avec Supabase, écris «
-                  Approfondis ma sélection » après l’import.
+                  Optional. After importing, enter “Analyze my selection” in your ChatGPT
+                  conversation connected to Supabase.
                 </small>
               </div>
             )}
             {available.length > 0 && (
               <label>
-                Domaine des nouvelles fiches (facultatif)
+                Domain for new cards (optional)
                 <input
                   disabled={busy}
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                   maxLength={100}
                   list="import-domains"
-                  placeholder="Automatique pour chaque fiche"
+                  placeholder="Assign automatically"
                 />
                 <small>
-                  Laisse ce champ vide pour classer chaque fiche selon son sujet. Un domaine saisi ici
-                  s’applique à tout le lot et restera prioritaire après l’analyse.
+                  Leave this field blank to assign each card a domain based on its subject. If you
+                  choose a domain, it applies to the whole batch and stays in place after analysis.
                 </small>
                 <datalist id="import-domains">
                   {Array.from(new Set(items.map((i) => i.domain).filter(Boolean))).map((d) => (
@@ -572,7 +588,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
             )}
             {available.length > 0 ? (
               <div className="imp-all">
-                <span>{num(selected.size, 'fiche sélectionnée', 'fiches sélectionnées')}</span>
+                <span>{num(selected.size, 'card selected', 'cards selected')}</span>
                 <button
                   className="text-action"
                   disabled={busy}
@@ -584,7 +600,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                     )
                   }
                 >
-                  {selected.size === available.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+                  {selected.size === available.length ? 'Deselect all' : 'Select all'}
                 </button>
               </div>
             ) : null}
@@ -593,35 +609,41 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                 <div role="status" className="imp-ready">
                   {queued > 0 && (
                     <p>
-                      {num(queued, 'fiche en préparation', 'fiches en préparation')}. Tu peux fermer
-                      cette fenêtre.
+                      {num(queued, 'card in progress', 'cards in progress')}. You can close this
+                      window.
                     </p>
                   )}
-                  {ready > 0 && <p>{num(ready, 'fiche prête', 'fiches prêtes')}.</p>}
+                  {ready > 0 && <p>{num(ready, 'card ready', 'cards ready')}.</p>}
                   {limited > 0 && (
                     <p>
-                      {num(limited, 'référence sans analyse', 'références sans analyse')}. Ouvre la fiche
-                      pour en savoir plus.
+                      {num(
+                        limited,
+                        'reference without an analysis',
+                        'references without an analysis',
+                      )}
+                      . Open {limited === 1 ? 'the card' : 'each card'} for details.
                     </p>
                   )}
                 </div>
               ) : (
                 !available.length && (
                   <p role="status" className="imp-ready">
-                    {saved.size ? 'Import terminé.' : 'Ces références sont déjà dans ta bibliothèque.'}
+                    {saved.size
+                      ? 'Import complete.'
+                      : 'These references are already in your library.'}
                   </p>
                 )
               ))}
             {!busy && inChat > 0 && (
               <p role="status" className="imp-info">
-                {inChat} DOI dans ta sélection ChatGPT. Écris « Approfondis ma sélection » dans la
-                conversation avec Supabase.
+                {num(inChat, 'DOI', 'DOIs')} in your ChatGPT selection. Enter “Analyze my selection”
+                in your ChatGPT conversation connected to Supabase.
               </p>
             )}
             {saving && rows.length > 100 ? (
               <p className="imp-info">
-                Laisse cette fenêtre ouverte pendant l’enregistrement. Tu peux arrêter après le lot en
-                cours.
+                Keep this window open while your cards are being saved. You can stop the import
+                after the current batch.
               </p>
             ) : (
               rows.map(({ entry, existing }) => {
@@ -649,7 +671,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                         {(existing || added) && e.domain && (
                           <small>
                             {e.domain}
-                            {e.autoDomain ? ' · Classement automatique' : ''}
+                            {e.autoDomain ? ' · Automatically assigned' : ''}
                           </small>
                         )}
                         {(existing || added) && (
@@ -657,10 +679,10 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                             {e.study && !e.archived
                               ? studyLabel(e.study)
                               : added
-                                ? 'Ajoutée'
+                                ? 'Added'
                                 : e.archived
-                                  ? 'Déjà dans les archives'
-                                  : 'Déjà dans la bibliothèque'}
+                                  ? 'Already archived'
+                                  : 'Already in your library'}
                           </b>
                         )}
                       </span>
@@ -668,13 +690,13 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                     {(existing || added) && (
                       <button
                         className={single ? 'basic' : 'round'}
-                        aria-label={single ? undefined : 'Ouvrir ' + e.title}
-                        title="Ouvrir la fiche"
+                        aria-label={single ? undefined : 'Open ' + e.title}
+                        title="Open card"
                         disabled={busy}
                         onClick={() => pick(e.id)}
                       >
                         <BookOpen aria-hidden="true" />
-                        {single && 'Ouvrir la fiche'}
+                        {single && 'Open card'}
                       </button>
                     )}
                   </div>
@@ -690,11 +712,11 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
           <>
             <progress
               className="imp-progress"
-              aria-label="Progression de l’import"
+              aria-label="Import progress"
               max={1}
               value={fraction}
             />
-            <span role="status">{stopping ? 'Arrêt après le lot en cours…' : progress}</span>
+            <span role="status">{stopping ? 'Stopping after the current batch…' : progress}</span>
             <button
               className="basic"
               disabled={stopping}
@@ -703,31 +725,31 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
                 if (saving) setStopping(true);
               }}
             >
-              Arrêter
+              Stop
             </button>
           </>
         ) : rows.length ? (
           <>
             {saved.size > 0 && (
-              <span role="status">{num(saved.size, 'fiche ajoutée', 'fiches ajoutées')}</span>
+              <span role="status">{num(saved.size, 'card added', 'cards added')}</span>
             )}
             <button className="text-action" onClick={clear}>
-              {saved.size ? 'Nouvel import' : 'Retour'}
+              {saved.size ? 'New import' : 'Back'}
             </button>
             {available.length > 0 ? (
               <button className="solid" disabled={!selected.size} onClick={commit}>
-                Importer ({selected.size})
+                Import ({selected.size.toLocaleString('en-US')})
               </button>
             ) : (
               <button className="solid" onClick={dismiss}>
-                Terminer
+                Done
               </button>
             )}
           </>
         ) : (
           <>
             <button className="text-action" onClick={dismiss}>
-              Annuler
+              Cancel
             </button>
             <button
               className="solid"
@@ -737,7 +759,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry, initial
               }
               onClick={() => void preview()}
             >
-              Prévisualiser
+              Preview
             </button>
           </>
         )}

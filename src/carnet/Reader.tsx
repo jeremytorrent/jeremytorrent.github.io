@@ -1,3 +1,4 @@
+import { displayTitle } from './types.ts';
 import { questionsFor, isLegacyQuestion } from './questions';
 import Notebook from './Notebook';
 import { PaperSummary } from './Papers';
@@ -64,6 +65,29 @@ function prose(source: string) {
   return blocks;
 }
 
+function cardBody(body: string) {
+  if (!body.includes('English translation of the excerpt')) return prose(body);
+  const parts = body.split(/\n\nOriginal excerpt\n\n(“[^\n]+”)(?=\n\n|$)/);
+  if (parts.length !== 3) return prose(body);
+  const [rest, ...reference] = parts[2]!.split('\n\n## Original reference\n\n');
+  return (
+    <>
+      {prose(parts[0]!)}
+      <details className="rd-original">
+        <summary>View original excerpt</summary>
+        <p>{parts[1]}</p>
+      </details>
+      {prose(rest ?? '')}
+      {!!reference.length && (
+        <details className="rd-original">
+          <summary>Original reference</summary>
+          {prose(reference.join('\n\n## Original reference\n\n'))}
+        </details>
+      )}
+    </>
+  );
+}
+
 function sourceUrl(raw: string) {
   try {
     const url = new URL(raw);
@@ -97,7 +121,7 @@ function bibliographicText(item: Entry) {
   const title = clean(item.title);
   const year = clean(item.year);
   const published = [authors, year && '(' + year + ')'].filter(Boolean).join(' ');
-  const heading = item.kind === 'Article' ? title : 'Fiche « ' + title + ' »';
+  const heading = item.kind === 'Article' ? title : 'Card “' + title + '”';
   const punctuate = (s: string) => (s && !/[.!?…]$/.test(s) ? s + '.' : s);
   const citation = [
     punctuate(published),
@@ -108,15 +132,15 @@ function bibliographicText(item: Entry) {
     .filter(Boolean)
     .join(' ');
   const prompt = [
-    'Je travaille sur « ' +
+    'I’m working on “' +
       title +
-      ' »' +
+      '”' +
       (published ? ' (' + [authors, year].filter(Boolean).join(', ') + ')' : '') +
       '.',
-    'Si tu n’as pas le document, demande-moi le PDF ou un extrait paginé et attends ma réponse.',
-    'Explique en français l’idée centrale et son mécanisme. Pour chaque affirmation attribuée aux auteurs, vérifie le passage et indique la page exacte. Signale les éléments invérifiables. Distingue le texte, ton interprétation et tes hypothèses.',
-    'Applique cette idée à la décision d’un entraîneur qui doit attribuer un rôle dans une équipe universitaire. Propose une autre explication et une observation qui permettrait de les départager.',
-    'Pour vérifier ma compréhension, pose-moi une seule question à la fois et attends ma réponse avant de continuer.',
+    'If you don’t have the document, ask me for the PDF or an excerpt with page numbers and wait for my reply.',
+    'Explain the main idea and how it works in American English. For each claim you attribute to the authors, verify the passage and cite the exact page. Flag anything you can’t verify. Distinguish what the authors wrote from your interpretation and your hypotheses.',
+    'Apply the idea to a college coach’s decision about who should fill a particular role on the team. Offer an alternative explanation and describe an observation that would help distinguish between the two.',
+    'Check my understanding by asking one question at a time. Wait for my answer before moving on.',
   ].join('\n\n');
   return { citation, prompt };
 }
@@ -156,63 +180,63 @@ function StudyPanel({
   const completed = study?.date && new Date(study.date + 'T12:00:00');
   const date =
     completed && Number.isFinite(completed.valueOf())
-      ? completed.toLocaleDateString('fr-CH', {
+      ? completed.toLocaleDateString('en-US', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
         })
       : '';
   const basis =
-    study?.basis === 'full' ? 'Texte intégral' : study?.basis === 'abstract' ? 'Résumé uniquement' : '';
+    study?.basis === 'full' ? 'Full text' : study?.basis === 'abstract' ? 'Abstract only' : '';
   return (
     <div className={'rd-study' + (ready ? ' done' : '')}>
       <div role="status">
         <div className="rd-study-heading">
           {queued ? <Clock /> : <BookOpen />}
           {ready
-            ? [guide ? 'Guide de lecture automatique' : studyLabel(study), basis, date]
+            ? [guide ? 'Automated study guide' : studyLabel(study), basis, date]
                 .filter(Boolean)
                 .join(' · ')
             : queued
-              ? 'Fiche en préparation'
+              ? 'Preparing study guide'
               : limited
-                ? 'Analyse indisponible'
-                : 'Fiche de lecture en français'}
+                ? 'Analysis unavailable'
+                : 'Study guide'}
         </div>
         {guide && (
           <p>
-            {study.engine === 'fallback' ? 'L’analyse IA est indisponible. ' : ''}Ce guide relève les
-            éléments repérables dans la source. Les extraits restent dans leur langue d’origine.
+            {study.engine === 'fallback' ? 'AI analysis is unavailable. ' : ''}This guide highlights key
+            points from the source. Excerpts appear in the original language.
           </p>
         )}
         {changed && (
           <p className="rd-study-change">
-            Le DOI de cette fiche a changé. {ready ? 'Cette analyse concerne' : 'La demande concerne'}{' '}
-            l’ancien DOI {study.doi}.
+            The DOI for this card changed. {ready ? 'This analysis' : 'This request'} uses the previous
+            DOI, {study.doi}.
           </p>
         )}
         {limited && (
-          <p>{study.reason || 'Aucun résumé ni texte suffisamment détaillé n’a pu être vérifié.'}</p>
+          <p>{study.reason || 'No abstract or source text with enough detail could be verified.'}</p>
         )}
         {queued
           ? !changed && (
               <p>
-                La fiche s’affichera ici dès qu’elle sera prête. Tu peux déjà écrire tes notes ou fermer
-                cette page.
+                Your study guide will appear here when it’s ready. You can take notes or close this page
+                in the meantime.
               </p>
             )
           : !ready &&
             canRequest && (
               <p>
-                Le guide se prépare dès la validation à partir des sources publiques du DOI {doi}. Si tu
-                as activé OpenAI ou Gemini dans « Mon espace », le service choisi analyse ces sources en
-                français. Tes notes et tes PDF restent privés.
+                The study guide uses public sources for DOI {doi}. If you enabled OpenAI or Gemini in
+                Settings, the service you chose analyzes those sources in American English. Your notes
+                and PDFs stay private.
               </p>
             )}
       </div>
       {queued ? (
         <button type="button" disabled={busy} onClick={() => change(undefined)}>
-          Annuler la demande
+          Cancel request
         </button>
       ) : !ready && canRequest ? (
         <button
@@ -220,7 +244,7 @@ function StudyPanel({
           disabled={busy}
           onClick={() => change({ state: 'queued', doi, ticket: crypto.randomUUID() })}
         >
-          {limited && !changed ? 'Réessayer' : 'Créer une fiche détaillée'}
+          {limited && !changed ? 'Try again' : 'Create study guide'}
         </button>
       ) : null}
     </div>
@@ -241,14 +265,14 @@ function ReviewBlock({
   if (!question?.trim() && !answer?.trim()) return null;
   return (
     <section className="rd-review">
-      <h2>{kind === 'Mise en situation' ? 'Mise en situation (cas fictif)' : kind || 'Révision'}</h2>
+      <h2>{kind === 'Application' ? 'Application (hypothetical scenario)' : kind || 'Review'}</h2>
       {question && <p>{emphasis(question)}</p>}
       {evidence && <blockquote>{evidence}</blockquote>}
       {answer && (
         <details>
           <summary>
-            <span>Voir la réponse</span>
-            <span>Masquer la réponse</span>
+            <span>Show answer</span>
+            <span>Hide answer</span>
             <ChevronDown />
           </summary>
           {prose(answer)}
@@ -272,12 +296,12 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
       await navigator.clipboard.writeText(text);
       setNotice(
         kind === 'citation'
-          ? 'Référence copiée. Vérifie les informations avant de la citer.'
-          : 'Consigne copiée. Colle-la dans ChatGPT avec le PDF de ton choix. Rien n’a été envoyé.',
+          ? 'Reference copied. Check the details before citing it.'
+          : 'Prompt copied. Paste it into ChatGPT and attach the PDF you want to use. Nothing was sent.',
       );
     } catch {
       setManualCopy(text);
-      setNotice('Copie automatique indisponible. Sélectionne le texte ci-dessous et copie-le.');
+      setNotice('Couldn’t copy automatically. Select and copy the text below.');
     }
   }
   async function run(action: () => Promise<void>) {
@@ -289,11 +313,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
     try {
       await action();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'Impossible de terminer cette action. Réessaie dans un instant.',
-      );
+      setError(e instanceof Error ? e.message : 'Couldn’t complete this action. Try again in a moment.');
     } finally {
       setBusy(false);
     }
@@ -301,16 +321,17 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
   const related = items.filter(
     (e) => e.id !== item.id && (item.related.includes(e.id) || e.related.includes(item.id)),
   );
-  const favoriteLabel = item.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris';
+  const favoriteLabel = item.favorite ? 'Remove from favorites' : 'Add to favorites';
   const selectedForChat = inChatSelection(item);
   const chat = item.chatAnalysis?.state === 'ready' ? item.chatAnalysis : undefined;
   const chatDoi =
     !chat && !item.archived && !item.paper && !item.watch
       ? item.links.map((link) => doiKey(link.url)).find(Boolean)
       : undefined;
-  const archiveLabel = item.archived ? 'Restaurer' : 'Archiver';
+  const archiveLabel = item.archived ? 'Restore' : 'Archive';
   const exercises = questionsFor(item);
-  const partial = !isLegacyQuestion(item.question) && !!item.question.trim() !== !!item.answer.trim();
+  const partial =
+    !isLegacyQuestion(item.question, item.answer) && !!item.question.trim() !== !!item.answer.trim();
   const review = exercises.length || partial;
   const byline = [item.authors, item.year].filter(Boolean).join(' · ');
   // On cards already edited by their owner, the analysis stays separate from the original text.
@@ -324,7 +345,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
   const sources = links.length > 0 || item.files.length > 0;
   const updated =
     item.updated && Number.isFinite(new Date(item.updated).valueOf())
-      ? new Date(item.updated).toLocaleDateString('fr-CH', {
+      ? new Date(item.updated).toLocaleDateString('en-US', {
           day: 'numeric',
           month: 'long',
           year: 'numeric',
@@ -336,7 +357,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
       <div className="rd-tools">
         <button type="button" onClick={back}>
           <ChevronLeft />
-          Retour
+          Back
         </button>
         <div>
           <button
@@ -349,7 +370,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
           >
             <Star fill={item.favorite ? 'currentColor' : 'none'} />
           </button>
-          <button type="button" title="Imprimer" aria-label="Imprimer" onClick={() => window.print()}>
+          <button type="button" title="Print" aria-label="Print" onClick={() => window.print()}>
             <Printer />
           </button>
           <button
@@ -366,23 +387,29 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
           </button>
           <button type="button" className="rd-edit" disabled={busy} onClick={edit}>
             <Pencil />
-            Modifier
+            Edit
           </button>
         </div>
       </div>
       {error && <div role="alert">{error}</div>}
       <div className="rd-title">
         <div className="rd-meta">
-          {item.archived && <b>Archivée</b>}
+          {item.archived && <b>Archived</b>}
           {[item.kind, item.domain].filter(Boolean).join(' / ')}
-          {item.autoDomain && item.domain && <small> · Classement automatique</small>}
+          {item.autoDomain && item.domain && <small> · Assigned automatically</small>}
         </div>
-        <h1>{item.title}</h1>
+        <h1>{displayTitle(item)}</h1>
+        {displayTitle(item) !== item.title && (
+          <details className="rd-original">
+            <summary>English translation · View published title</summary>
+            <p>{item.title}</p>
+          </details>
+        )}
         {byline && <p>{byline}</p>}
         {item.paper && <PaperSummary paper={item.paper} />}
         <div className="rd-actions">
           <select
-            aria-label="Statut de lecture"
+            aria-label="Reading status"
             disabled={busy}
             value={item.reading ?? ''}
             onChange={(event) => {
@@ -391,28 +418,28 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
                 value === 'queue' || value === 'reading' || value === 'read' ? value : undefined;
               void run(async () => {
                 await update({ ...item, reading });
-                setNotice(reading ? 'Statut de lecture enregistré.' : 'Statut de lecture retiré.');
+                setNotice(reading ? 'Reading status saved.' : 'Reading status cleared.');
               });
             }}
           >
-            <option value="">Sans statut</option>
-            <option value="queue">À lire</option>
-            <option value="reading">En cours</option>
-            <option value="read">Lu</option>
+            <option value="">No status</option>
+            <option value="queue">To read</option>
+            <option value="reading">Reading</option>
+            <option value="read">Read</option>
           </select>
           <button type="button" className="rd-write" disabled={busy} onClick={() => setWriting(true)}>
             <NotebookPen />
-            Écrire
+            Take notes
           </button>
           {map && (
             <button type="button" onClick={() => map(item.id)}>
               <Network />
-              Carte mentale
+              Mind map
             </button>
           )}
           <button type="button" onClick={() => void copy('citation')}>
             <Copy />
-            Copier la référence
+            Copy reference
           </button>
           {chatDoi && (
             <button
@@ -431,17 +458,17 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
               }
             >
               {selectedForChat ? <ListMinus /> : <ListPlus />}
-              {selectedForChat ? 'Retirer de la sélection ChatGPT' : 'Sélectionner pour ChatGPT'}
+              {selectedForChat ? 'Remove from ChatGPT selection' : 'Select for ChatGPT'}
             </button>
           )}
           <button type="button" onClick={() => void copy('prompt')}>
             <MessagesSquare />
-            Copier la consigne pour ChatGPT
+            Copy ChatGPT prompt
           </button>
         </div>
         <div className="rd-notice" role="status">
           {selectedForChat &&
-            'Écris « Approfondis ma sélection » dans notre conversation ChatGPT avec Supabase.'}
+            'Type “Analyze my selection” in your ChatGPT conversation with Supabase connected.'}
         </div>
         <div className="rd-notice" role="status">
           {notice}
@@ -449,7 +476,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
         {manualCopy && (
           <textarea
             className="rd-clipboard"
-            aria-label="Texte à copier"
+            aria-label="Text to copy"
             readOnly
             value={manualCopy}
             rows={5}
@@ -469,24 +496,24 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
             <section className="rd-supplement">
               <h2>
                 <MessagesSquare />
-                Analyse ChatGPT
+                ChatGPT analysis
               </h2>
               <p className="rd-meta">
-                {chat.basis === 'full' ? 'Texte intégral' : 'Résumé uniquement'} · {chat.doi}
+                {chat.basis === 'full' ? 'Full text' : 'Abstract only'} · {chat.doi}
               </p>
               {!item.links.some((l) => doiKey(l.url) === chat.doi) && (
-                <p role="status">Le DOI de cette fiche a changé depuis l’analyse.</p>
+                <p role="status">The DOI for this card has changed since the analysis.</p>
               )}
               {chat.summary && <div className="rd-lead">{emphasis(chat.summary)}</div>}
               {chat.body && prose(chat.body)}
             </section>
           )}
-          {prose(item.body)}
+          {cardBody(item.body)}
           {extra && (extra.summary || extra.body || extra.question || extra.answer) && (
             <section className="rd-supplement">
               <h2>
                 <BookOpen />
-                Complément de lecture
+                Study guide
               </h2>
               {extra.summary && <div className="rd-lead">{emphasis(extra.summary)}</div>}
               {extra.body && prose(extra.body)}
@@ -495,12 +522,12 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
           <section className="rd-notes">
             <h2>
               <NotebookPen />
-              Notes personnelles
+              Personal notes
             </h2>
             {item.notes && <div className="rd-note-body">{prose(item.notes)}</div>}
             <button type="button" disabled={busy} onClick={() => setWriting(true)}>
               <Pencil />
-              {item.notes ? 'Modifier mes notes' : 'Ajouter une note'}
+              {item.notes ? 'Edit my notes' : 'Add a note'}
             </button>
           </section>
           {partial && <ReviewBlock question={item.question} answer={item.answer} />}
@@ -510,14 +537,14 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
           {!item.body && !item.notes && !review && !sources && (
             <button type="button" className="rd-fill" disabled={busy} onClick={edit}>
               <Pencil />
-              Compléter la fiche
+              Complete this card
             </button>
           )}
         </div>
         <aside>
           {sources && (
             <section className="rd-sources">
-              <h2>Sources et documents</h2>
+              <h2>Sources and documents</h2>
               {item.files.map((f) => (
                 <div className="rd-file" key={f.id}>
                   <button type="button" onClick={() => run(() => openPdf(f))} disabled={busy}>
@@ -525,29 +552,23 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
                     <span>
                       {f.name}
                       <small>
-                        PDF privé ·{' '}
+                        Private PDF ·{' '}
                         {f.size < 1048576
-                          ? Math.max(1, Math.round(f.size / 1024)) + ' Ko'
-                          : (f.size / 1048576).toLocaleString('fr-CH', {
+                          ? Math.max(1, Math.round(f.size / 1024)) + ' KB'
+                          : (f.size / 1048576).toLocaleString('en-US', {
                               maximumFractionDigits: 1,
-                            }) + ' Mo'}
+                            }) + ' MB'}
                       </small>
                     </span>
                   </button>
                   <button
                     type="button"
                     className="rd-remove"
-                    title="Supprimer ce PDF"
-                    aria-label={'Supprimer ' + f.name}
+                    title="Delete this PDF"
+                    aria-label={'Delete ' + f.name}
                     disabled={busy}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          'Supprimer définitivement le fichier « ' +
-                            f.name +
-                            ' » ? La fiche sera conservée.',
-                        )
-                      )
+                      if (window.confirm('Permanently delete “' + f.name + '”? You’ll keep the card.'))
                         void run(() => removePdf(f));
                     }}
                   >
@@ -557,7 +578,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
               ))}
               {links.map((link, i) => {
                 const url = sourceUrl(link.url);
-                if (!url) return <p key={i}>{link.label || 'Référence sans lien valide'}</p>;
+                if (!url) return <p key={i}>{link.label || 'Reference without a valid link'}</p>;
                 const pdf = /\.pdf$/i.test(url.pathname);
                 return (
                   <a
@@ -572,7 +593,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
                     <span>
                       {link.label || url.hostname}
                       <small>
-                        {pdf && 'Ouvrir le PDF · '}
+                        {pdf && 'Open PDF · '}
                         {url.hostname.replace(/^www\./, '')}
                       </small>
                     </span>
@@ -584,7 +605,7 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
           )}
           {tags.length > 0 && (
             <section>
-              <h2>Mots-clés</h2>
+              <h2>Keywords</h2>
               <ul>
                 {tags.map((tag, i) => (
                   <li key={i}>{tag}</li>
@@ -594,20 +615,20 @@ export default function Reader({ item, items, back, go, map, edit, update, openP
           )}
           {related.length > 0 && (
             <section>
-              <h2>Fiches liées</h2>
+              <h2>Linked cards</h2>
               {related.map((v) => (
                 <button type="button" className="rd-related" onClick={() => go(v.id)} key={v.id}>
                   <span>
-                    {v.title}
+                    {displayTitle(v)}
                     <small>
-                      {[v.authors, v.year, v.archived && 'Archivée'].filter(Boolean).join(' · ')}
+                      {[v.authors, v.year, v.archived && 'Archived'].filter(Boolean).join(' · ')}
                     </small>
                   </span>
                 </button>
               ))}
             </section>
           )}
-          {updated && <small className="rd-date">Mise à jour le {updated}</small>}
+          {updated && <small className="rd-date">Updated {updated}</small>}
         </aside>
       </div>
       {writing && <Notebook key={item.id} item={item} update={update} close={() => setWriting(false)} />}

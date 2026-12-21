@@ -56,7 +56,7 @@ export default function Gate({ login, notice }: Props) {
       await login(email, password);
       form.reset();
     } catch {
-      setError('Connexion impossible. Vérifie tes identifiants et ta connexion internet.');
+      setError('Couldn’t sign in. Check your email, password, and internet connection.');
     } finally {
       setBusy(false);
     }
@@ -81,7 +81,7 @@ export default function Gate({ login, notice }: Props) {
             </svg>
             Jeremy Torrent
           </div>
-          <h1>Bibliothèque</h1>
+          <h1>Library</h1>
           <OpenBook />
         </div>
         <div className="gate-form">
@@ -98,11 +98,11 @@ export default function Gate({ login, notice }: Props) {
               <rect x="2" y="8" width="12" height="9" rx="2" />
               <path d="M4 8V5a4 4 0 0 1 8 0v3m-4 4v1" />
             </svg>{' '}
-            Espace privé
+            Private access
           </p>
-          <h2 id="gate-heading">Connexion</h2>
+          <h2 id="gate-heading">Sign in</h2>
           <p className="gate-intro">
-            La vérification en deux étapes protège tes fiches et tes documents.
+            Two-step verification protects your cards and documents.
           </p>
           {notice && (
             <p className="gate-notice" role="status">
@@ -112,7 +112,7 @@ export default function Gate({ login, notice }: Props) {
           <form onSubmit={submit} aria-labelledby="gate-heading" aria-busy={busy}>
             <fieldset disabled={busy}>
               <label>
-                Identifiant (e-mail)
+                Email address
                 <input
                   type="email"
                   inputMode="email"
@@ -124,19 +124,19 @@ export default function Gate({ login, notice }: Props) {
                 />
               </label>
               <label>
-                Mot de passe
+                Password
                 <input name="password" type="password" autoComplete="current-password" required />
               </label>
               {error && <p role="alert">{error}</p>}
               <button className="gate-submit" type="submit">
-                {busy ? 'Connexion en cours…' : 'Se connecter'}
+                {busy ? 'Signing in…' : 'Sign in'}
               </button>
             </fieldset>
           </form>
         </div>
       </div>
       <a className="gate-home" href="/">
-        Retour au site de Jeremy Torrent
+        Back to Jeremy Torrent’s website
       </a>
     </main>
   );

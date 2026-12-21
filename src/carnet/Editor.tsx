@@ -1,4 +1,5 @@
-'use client';
+import { displayTitle } from './types.ts';
+('use client');
 
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
@@ -31,8 +32,8 @@ const clean = (value: string) =>
 const distinct = (values: string[]) => Array.from(new Set(values.map((x) => x.trim()).filter(Boolean)));
 const readableSize = (f: File) =>
   f.size < 1024 * 1024
-    ? Math.max(1, Math.ceil(f.size / 1024)) + ' Ko'
-    : (f.size / 1048576).toLocaleString('fr-CH', { maximumFractionDigits: 1 }) + ' Mo';
+    ? Math.max(1, Math.ceil(f.size / 1024)) + ' KB'
+    : (f.size / 1048576).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' MB';
 
 export default function Editor({ item, items, save, close }: Props) {
   const modal = useRef<HTMLDialogElement>(null);
@@ -78,17 +79,14 @@ export default function Editor({ item, items, save, close }: Props) {
   const patchPaper = (fields: Partial<Paper>) =>
     setDraft((prev) => (prev.paper ? { ...prev, paper: { ...prev.paper, ...fields } } : prev));
   const dismiss = () => {
-    if (
-      !saving.current &&
-      (!dirty || window.confirm('Fermer la fiche et abandonner les modifications en cours ?'))
-    )
+    if (!saving.current && (!dirty || window.confirm('Close this card and discard your changes?')))
       close();
   };
   const attach = (incoming: FileList | null) => {
     if (!incoming?.length || saving.current) return;
     const picked = Array.from(incoming);
     if (picked.some((f) => !/\.pdf$/i.test(f.name) || !f.size || f.size > 40 * 1048576)) {
-      setError('Choisis des PDF non vides de 40 Mo maximum chacun.');
+      setError('Choose nonempty PDFs up to 40 MB each.');
       return;
     }
     const next = [...files];
@@ -97,7 +95,7 @@ export default function Editor({ item, items, save, close }: Props) {
         next.push(f);
     }
     if (next.length > 8) {
-      setError('Ajoute huit PDF au maximum par enregistrement.');
+      setError('You can attach up to eight PDFs at a time.');
       return;
     }
     setError('');
@@ -117,14 +115,14 @@ export default function Editor({ item, items, save, close }: Props) {
       (other) =>
         other.id !== item.id &&
         (!other.archived || draft.related.includes(other.id)) &&
-        clean([other.title, other.authors, other.domain, ...other.tags].join(' ')).includes(
-          clean(search.trim()),
-        ),
+        clean(
+          [displayTitle(other), other.title, other.authors, other.domain, ...other.tags].join(' '),
+        ).includes(clean(search.trim())),
     )
     .sort(
       (a, b) =>
         Number(draft.related.includes(b.id)) - Number(draft.related.includes(a.id)) ||
-        a.title.localeCompare(b.title, 'fr'),
+        displayTitle(a).localeCompare(displayTitle(b), 'en-US'),
     );
   const field = (
     key:
@@ -154,15 +152,15 @@ export default function Editor({ item, items, save, close }: Props) {
     if (saving.current) return;
     setError('');
     if (tags.split(/[,;\n]/).filter((t) => t.trim()).length > 100 || draft.links.length > 100) {
-      setError('Une fiche accepte jusqu’à 100 mots-clés et 100 sources.');
+      setError('Each card can have up to 100 keywords and 100 sources.');
       return;
     }
     if (JSON.stringify({ ...draft, tags }).length >= 600000) {
-      setError('La fiche est trop longue. Répartis le contenu sur deux fiches.');
+      setError('This card is too long. Split the content across two cards.');
       return;
     }
     if (!draft.title.trim()) {
-      setError('Donne un titre à la fiche.');
+      setError('Enter a title for this card.');
       modal.current?.querySelector<HTMLInputElement>('[name="title"]')?.focus();
       return;
     }
@@ -177,7 +175,7 @@ export default function Editor({ item, items, save, close }: Props) {
           throw new Error();
         links.push({ url: parsed.href, label: label.trim() || parsed.hostname });
       } catch {
-        setError('Indique une adresse web complète ou un DOI pour la source ' + (i + 1) + '.');
+        setError('Enter a full URL or DOI for source ' + (i + 1) + '.');
         const input = modal.current?.querySelector<HTMLInputElement>('[name="link-' + i + '"]');
         const section = input?.closest('details');
         if (section) section.open = true;
@@ -208,9 +206,7 @@ export default function Editor({ item, items, save, close }: Props) {
       );
       close();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : 'Échec de l’enregistrement. Ton texte est toujours ici.',
-      );
+      setError(e instanceof Error ? e.message : 'Couldn’t save your changes. Your text is still here.');
       setBusy(false);
       saving.current = false;
     }
@@ -243,21 +239,9 @@ export default function Editor({ item, items, save, close }: Props) {
       <form onSubmit={submit}>
         <header>
           <h2 id="edit-heading">
-            {draft.paper
-              ? isNew
-                ? 'Nouvel article'
-                : 'Modifier l’article'
-              : isNew
-                ? 'Nouvelle fiche'
-                : 'Modifier la fiche'}
+            {draft.paper ? (isNew ? 'New paper' : 'Edit paper') : isNew ? 'New card' : 'Edit card'}
           </h2>
-          <button
-            type="button"
-            className="ed-icon"
-            onClick={dismiss}
-            disabled={busy}
-            aria-label="Fermer"
-          >
+          <button type="button" className="ed-icon" onClick={dismiss} disabled={busy} aria-label="Close">
             <X />
           </button>
         </header>
@@ -276,15 +260,15 @@ export default function Editor({ item, items, save, close }: Props) {
             />
             <div className="ed-files">
               <button type="button" className="ed-secondary" onClick={() => picker.current?.click()}>
-                <Paperclip /> Joindre un PDF
+                <Paperclip /> Attach a PDF
               </button>
-              <small>Jusqu’à 8 PDF à la fois, 40 Mo chacun</small>
+              <small>Up to 8 PDFs at a time, 40 MB each</small>
             </div>
             {item.files.map((file) => (
               <div className="ed-file" key={file.id}>
                 <FileText />
                 <span>{file.name}</span>
-                <small>Déjà joint</small>
+                <small>Already attached</small>
               </div>
             ))}
             {files.map((file, i) => (
@@ -295,7 +279,7 @@ export default function Editor({ item, items, save, close }: Props) {
                 <button
                   className="ed-icon"
                   type="button"
-                  aria-label={'Retirer ' + file.name}
+                  aria-label={'Remove ' + file.name}
                   onClick={() => {
                     setFiles(files.filter((_, k) => k !== i));
                     setError('');
@@ -306,16 +290,16 @@ export default function Editor({ item, items, save, close }: Props) {
               </div>
             ))}
             <label>
-              Titre
+              Title
               <input
                 name="title"
                 required
                 maxLength={300}
                 {...field('title')}
-                placeholder={draft.paper ? 'Titre de l’article' : 'Titre de la fiche'}
+                placeholder={draft.paper ? 'Paper title' : 'Card title'}
               />
             </label>
-            <section className="ed-paper" aria-label="Suivi de publication">
+            <section className="ed-paper" aria-label="Publication tracking">
               <label className="ed-paper-check">
                 <input
                   type="checkbox"
@@ -326,13 +310,13 @@ export default function Editor({ item, items, save, close }: Props) {
                     patch({ paper: e.currentTarget.checked ? rememberedPaper.current : undefined });
                   }}
                 />
-                Ajouter à Mes articles
+                Add to My papers
               </label>
               {draft.paper ? (
                 <div className="ed-group" id="ed-paper-fields">
                   <div className="ed-pair">
                     <label>
-                      Statut du manuscrit
+                      Manuscript status
                       <select
                         value={draft.paper.status}
                         onChange={(e) => patchPaper({ status: e.target.value as PaperStage })}
@@ -345,7 +329,7 @@ export default function Editor({ item, items, save, close }: Props) {
                       </select>
                     </label>
                     <label>
-                      Échéance
+                      Deadline
                       <input
                         type="date"
                         min="1000-01-01"
@@ -356,38 +340,38 @@ export default function Editor({ item, items, save, close }: Props) {
                     </label>
                   </div>
                   <label>
-                    Revue
+                    Journal
                     <input
                       maxLength={300}
                       value={draft.paper.venue}
                       onChange={(e) => patchPaper({ venue: e.target.value })}
-                      placeholder="Nom de la revue"
+                      placeholder="Journal name"
                       list="ed-journals"
                     />
                   </label>
                   <datalist id="ed-journals">
                     {distinct(items.map((i) => i.paper?.venue || ''))
-                      .sort((a, b) => a.localeCompare(b, 'fr'))
+                      .sort((a, b) => a.localeCompare(b, 'en-US'))
                       .map((venue) => (
                         <option key={venue} value={venue} />
                       ))}
                   </datalist>
                   <label>
-                    Prochaine étape
+                    Next step
                     <input
                       maxLength={500}
                       value={draft.paper.next}
                       onChange={(e) => patchPaper({ next: e.target.value })}
-                      placeholder="Ex. préparer la réponse aux évaluateurs"
+                      placeholder="e.g., draft a response to reviewers"
                     />
                   </label>
-                  <small>Le suivi reste privé, même avec le statut « Publié ».</small>
+                  <small>Tracking details stay private, even for published papers.</small>
                 </div>
               ) : (
                 item.paper && (
                   <small>
-                    En enregistrant, tu retireras le suivi de publication. La fiche et les PDF seront
-                    conservés.
+                    Saving will remove the publication tracking details. You’ll keep the card and its
+                    PDFs.
                   </small>
                 )
               )}
@@ -399,8 +383,8 @@ export default function Editor({ item, items, save, close }: Props) {
               </label>
               <div>
                 <label>
-                  Domaine
-                  <input list="ed-domains" {...field('domain')} placeholder="Classement automatique" />
+                  Domain
+                  <input list="ed-domains" {...field('domain')} placeholder="Assign automatically" />
                 </label>
                 <small>
                   {draft.autoDomain && draft.domain ? (
@@ -409,12 +393,12 @@ export default function Editor({ item, items, save, close }: Props) {
                       className="text-action"
                       onClick={() => patch({ autoDomain: false })}
                     >
-                      Garder ce domaine
+                      Keep this domain
                     </button>
                   ) : draft.domain.trim() ? (
-                    'Domaine manuel. Vide le champ pour rétablir le classement automatique.'
+                    'You chose this domain. Clear the field to assign one automatically.'
                   ) : (
-                    'La bibliothèque choisira le domaine à l’enregistrement.'
+                    'The library will assign a domain when you save.'
                   )}
                 </small>
               </div>
@@ -422,13 +406,13 @@ export default function Editor({ item, items, save, close }: Props) {
             <datalist id="ed-types">
               {distinct([
                 'Note',
-                'Théorie',
+                'Theory',
                 'Concept',
                 'Article',
-                'Livre',
-                'Méthode',
-                'Cours',
-                'Idée',
+                'Book',
+                'Method',
+                'Course',
+                'Idea',
                 ...items.map((v) => v.kind),
               ]).map((kind) => (
                 <option value={kind} key={kind} />
@@ -436,71 +420,71 @@ export default function Editor({ item, items, save, close }: Props) {
             </datalist>
             <datalist id="ed-domains">
               {distinct(items.map((v) => v.domain))
-                .sort((a, b) => a.localeCompare(b, 'fr'))
+                .sort((a, b) => a.localeCompare(b, 'en-US'))
                 .map((domain) => (
                   <option value={domain} key={domain} />
                 ))}
             </datalist>
             <label>
-              Résumé
+              Summary
               <textarea
                 rows={2}
                 maxLength={2400}
                 {...field('summary')}
-                placeholder="L’idée à retenir en une phrase"
+                placeholder="The main takeaway in one sentence"
               />
             </label>
             <label>
-              Contenu
+              Content
               <textarea
                 rows={7}
                 maxLength={250000}
                 {...field('body')}
-                placeholder="Explication, exemples, limites ou texte libre…"
+                placeholder="Add an explanation, examples, limitations, or other details…"
               />
-              <small>## pour un sous-titre, **texte** pour le gras</small>
+              <small>Use ## for a subheading and **text** for bold.</small>
             </label>
             <label>
-              Mots-clés
+              Keywords
               <input
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="Sépare les mots-clés par des virgules"
+                placeholder="Separate keywords with commas"
               />
             </label>
             <div className="ed-sections">
               <details>
                 <summary>
                   <BookOpen />
-                  Sources et liens kDrive{draft.links.length ? ' (' + draft.links.length + ')' : ''}
+                  Sources and kDrive links{draft.links.length ? ' (' + draft.links.length + ')' : ''}
                   <ChevronDown />
                 </summary>
                 <div className="ed-group">
                   <small>
-                    Pour kDrive, copie le lien privé du fichier. Aucun partage public n’est nécessaire.
+                    For kDrive files, copy the private link. You don’t need to share the file publicly.
                   </small>
                   <div className="ed-pair ed-authors">
                     <label>
-                      Auteurs
+                      Authors
                       <input {...field('authors')} />
                     </label>
                     <label>
-                      Année
+                      Year
                       <input {...field('year')} inputMode="numeric" />
                     </label>
                   </div>
                   {draft.links.map((link, i) => (
                     <div className="ed-source" key={i}>
                       <label>
-                        Référence {i + 1}
+                        Reference {i + 1}
                         <input
                           value={link.label}
                           onChange={(e) => updateLink(i, { label: e.target.value })}
-                          placeholder="Titre, auteur, page…"
+                          placeholder="Title, author, page…"
                         />
                       </label>
                       <label>
-                        Adresse, lien privé kDrive ou DOI
+                        URL, private kDrive link, or DOI
                         <input
                           name={'link-' + i}
                           inputMode="url"
@@ -514,7 +498,7 @@ export default function Editor({ item, items, save, close }: Props) {
                       <button
                         type="button"
                         className="ed-icon"
-                        aria-label={'Retirer la référence ' + (i + 1)}
+                        aria-label={'Remove reference ' + (i + 1)}
                         onClick={() => patch({ links: draft.links.filter((_, k) => k !== i) })}
                       >
                         <X />
@@ -526,14 +510,14 @@ export default function Editor({ item, items, save, close }: Props) {
                     className="ed-secondary"
                     onClick={() => patch({ links: [...draft.links, { label: '', url: '' }] })}
                   >
-                    <Plus /> Ajouter une source ou un lien kDrive
+                    <Plus /> Add a source or kDrive link
                   </button>
                 </div>
               </details>
               <details>
                 <summary>
                   <Link2 />
-                  Fiches liées{draft.related.length ? ' (' + draft.related.length + ')' : ''}
+                  Linked cards{draft.related.length ? ' (' + draft.related.length + ')' : ''}
                   <ChevronDown />
                 </summary>
                 <div className="ed-group">
@@ -541,8 +525,8 @@ export default function Editor({ item, items, save, close }: Props) {
                     <Search />
                     <input
                       type="search"
-                      aria-label="Rechercher une fiche à lier"
-                      placeholder="Titre, auteur ou mot-clé"
+                      aria-label="Find a card to link"
+                      placeholder="Title, author, or keyword"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       onKeyDown={(e) => {
@@ -551,7 +535,7 @@ export default function Editor({ item, items, save, close }: Props) {
                     />
                   </div>
                   <div className="ed-results">
-                    {choices.length === 0 && <small>Aucune autre fiche à afficher.</small>}
+                    {choices.length === 0 && <small>No other cards to show.</small>}
                     {choices.map((v) => (
                       <label key={v.id}>
                         <input
@@ -565,7 +549,7 @@ export default function Editor({ item, items, save, close }: Props) {
                             })
                           }
                         />
-                        {v.title}
+                        {displayTitle(v)}
                       </label>
                     ))}
                   </div>
@@ -574,20 +558,20 @@ export default function Editor({ item, items, save, close }: Props) {
               <details>
                 <summary>
                   <NotebookPen />
-                  Notes et révision
+                  Notes and review
                   <ChevronDown />
                 </summary>
                 <div className="ed-group">
                   <label>
-                    Notes personnelles
+                    Personal notes
                     <textarea maxLength={150000} {...field('notes')} rows={4} />
                   </label>
                   <label>
-                    Question de révision
+                    Review question
                     <textarea {...field('question')} rows={2} />
                   </label>
                   <label>
-                    Réponse
+                    Answer
                     <textarea {...field('answer')} rows={3} />
                   </label>
                 </div>
@@ -598,16 +582,16 @@ export default function Editor({ item, items, save, close }: Props) {
         <footer>
           {error && <div role="alert">{error}</div>}
           <button type="button" className="ed-cancel" disabled={busy} onClick={dismiss}>
-            Annuler
+            Cancel
           </button>
           <button type="submit" className="ed-save" disabled={busy}>
-            {busy ? 'Enregistrement…' : 'Enregistrer'}
+            {busy ? 'Saving…' : 'Save'}
           </button>
         </footer>
       </form>
       {drag && (
         <div className="ed-drop">
-          <Paperclip /> Déposer les PDF ici
+          <Paperclip /> Drop PDFs here
         </div>
       )}
     </dialog>

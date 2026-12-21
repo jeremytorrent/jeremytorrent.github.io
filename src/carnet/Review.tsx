@@ -1,3 +1,4 @@
+import { displayTitle } from './types.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, CheckCheck } from 'lucide-react';
 import { questionsFor, type Recall } from './questions';
@@ -11,7 +12,7 @@ type Props = {
 };
 
 const intervals = [1, 3, 7, 14, 30, 60, 90];
-const grades = ['À reprendre', 'Avec de l’aide', 'Je peux l’expliquer'] as const;
+const grades = ['Not yet', 'With help', 'On my own'] as const;
 type Grade = (typeof grades)[number];
 
 function dayKey(date: Date) {
@@ -76,7 +77,7 @@ export default function Review({ items, go, update }: Props) {
     };
   }, []);
   const cards = items.filter(ready);
-  const domains = [...new Set(cards.map((c) => c.domain))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const domains = [...new Set(cards.map((c) => c.domain))].sort((a, b) => a.localeCompare(b, 'en-US'));
   const pool = cards.filter((c) => !domain || c.domain === domain.slice(1));
   const due = pool.filter((c) => !c.review || c.review.due <= day);
   const next = pool
@@ -87,52 +88,52 @@ export default function Review({ items, go, update }: Props) {
     return (
       <section className="empty">
         <BookOpen aria-hidden="true" />
-        <h2>Aucune question pour le moment</h2>
-        <p>Ajoute une question et sa réponse dans une fiche ou importe un article avec son résumé.</p>
+        <h2>No review questions yet</h2>
+        <p>Add a question and answer to a card or import an article with an abstract.</p>
       </section>
     );
 
   return (
-    <section className="study" aria-label="Révisions">
+    <section className="study" aria-label="Review">
       <div className="study-tools tools">
-        <div className="study-mode" role="group" aria-label="Mode de révision">
+        <div className="study-mode" role="group" aria-label="Review mode">
           <button disabled={saving} aria-pressed={!practice} onClick={() => setPractice(false)}>
-            À réviser <span>{due.length}</span>
+            Due <span>{due.length}</span>
           </button>
           <button disabled={saving} aria-pressed={practice} onClick={() => setPractice(true)}>
-            Libre <span>{pool.length}</span>
+            Practice <span>{pool.length}</span>
           </button>
         </div>
         <select
-          aria-label="Domaine à réviser"
+          aria-label="Domain to review"
           value={domain}
           disabled={saving}
           onChange={(e) => setDomain(e.currentTarget.value)}
         >
-          <option value="">Tous les domaines</option>
+          <option value="">All domains</option>
           {domains.map((d) => (
             <option key={d} value={'d' + d}>
-              {d || 'Sans domaine'}
+              {d || 'No domain'}
             </option>
           ))}
         </select>
         <select
-          aria-label="Nombre de fiches par séance"
+          aria-label="Cards per session"
           value={size}
           disabled={saving}
           onChange={(e) => setSize(Number(e.currentTarget.value))}
         >
           {[5, 10, 20].map((n) => (
             <option value={n} key={n}>
-              {n} fiches
+              {n} cards
             </option>
           ))}
         </select>
       </div>
       <p className="study-caption">
         {practice
-          ? 'Entraînement libre. Tes dates de révision restent inchangées.'
-          : 'Les fiches à revoir passent avant les nouvelles. Tu choisis quand les reprendre.'}
+          ? 'Practice won’t change your review schedule.'
+          : 'Due cards come before new ones. Your rating sets the next review date.'}
       </p>
       <Session
         key={JSON.stringify([practice, domain, size])}
@@ -150,9 +151,9 @@ export default function Review({ items, go, update }: Props) {
         <p className="study-next">
           <CalendarDays aria-hidden="true" />
           <span>
-            Prochaine révision le{' '}
+            Next review on{' '}
             <time dateTime={next}>
-              {new Date(next + 'T12:00:00').toLocaleDateString('fr-CH', {
+              {new Date(next + 'T12:00:00').toLocaleDateString('en-US', {
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',
@@ -227,7 +228,7 @@ function Session({
       if (result === 'skip') setSkipped((ids) => [...ids, card.id]);
       else setDone((ids) => [...ids, card.id]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Enregistrement impossible. Réessaie dans un instant.');
+      setError(e instanceof Error ? e.message : 'Couldn’t save your progress. Try again in a moment.');
     } finally {
       setSaving(false);
     }
@@ -238,28 +239,27 @@ function Session({
       <div className="quiz study-finish" ref={section}>
         <CheckCheck aria-hidden="true" />
         <h2 tabIndex={-1}>
-          {completed ? 'Séance terminée' : eligible.length ? 'Fiches disponibles' : 'Tu es à jour'}
+          {completed ? 'Session complete' : eligible.length ? 'Cards available' : 'You’re all caught up'}
         </h2>
         {completed > 0 && (
           <p>
-            {done.length} {done.length === 1 ? 'fiche révisée' : 'fiches révisées'}
-            {skipped.length > 0 &&
-              ' · ' + skipped.length + (skipped.length === 1 ? ' passée' : ' passées')}
+            {done.length} {done.length === 1 ? 'card reviewed' : 'cards reviewed'}
+            {skipped.length > 0 && ' · ' + skipped.length + ' skipped'}
           </p>
         )}
         <div className="actions">
           {retry.length > 0 && (
             <button className="basic" onClick={() => restart(retry)}>
-              Reprendre les fiches passées
+              Review skipped cards
             </button>
           )}
           {eligible.length > 0 ? (
             <button className="solid" onClick={() => restart()}>
-              Nouvelle séance
+              New session
             </button>
           ) : (
             <button className="basic" onClick={startPractice}>
-              Passer en entraînement libre
+              Switch to practice
             </button>
           )}
         </div>
@@ -275,20 +275,15 @@ function Session({
     <div className="quiz study-card" ref={section} aria-busy={saving}>
       <div className="study-header">
         <span className="eyebrow">
-          Fiche {completed + 1} sur {total}
+          Card {completed + 1} of {total}
         </span>
         <span>{card.domain}</span>
       </div>
-      <progress aria-label="Fiches parcourues" value={completed} max={total} />
+      <progress aria-label="Cards completed" value={completed} max={total} />
       <div className="study-reference">
-        <button
-          className="study-title"
-          disabled={saving}
-          onClick={() => go(card.id)}
-          title="Ouvrir la fiche"
-        >
+        <button className="study-title" disabled={saving} onClick={() => go(card.id)} title="Open card">
           <BookOpen aria-hidden="true" />
-          <span>{card.title}</span>
+          <span>{displayTitle(card)}</span>
         </button>
         {byline && <span>{byline}</span>}
       </div>
@@ -331,8 +326,8 @@ function Exercise({
   const [choice, choose] = useState(() => {
     // Rotate applications, close reading and critical reasoning through a round.
     // A question written by the owner or delivered by an analysis comes first.
-    if (questions[0]?.kind !== 'Compréhension') return 0;
-    const cycle = ['Mise en situation', 'Compréhension', 'Esprit critique'];
+    if (questions[0]?.kind !== 'Comprehension') return 0;
+    const cycle = ['Application', 'Comprehension', 'Critical thinking'];
     const available = cycle
       .map((kind) => questions.findIndex((q) => q.kind === kind))
       .filter((i) => i >= 0);
@@ -355,7 +350,7 @@ function Exercise({
   return (
     <>
       {questions.length > 1 ? (
-        <div className="study-choices" role="group" aria-label="Type de question">
+        <div className="study-choices" role="group" aria-label="Question type">
           {questions.map((q, i) => (
             <button
               key={i}
@@ -374,19 +369,23 @@ function Exercise({
       ) : (
         <div className="eyebrow">{current.kind}</div>
       )}
-      {current.kind === 'Mise en situation' && <p className="study-fiction">Cas fictif</p>}
+      {current.kind === 'Application' && <p className="study-fiction">Hypothetical case</p>}
       <h2 ref={question} tabIndex={-1}>
         {current.question}
       </h2>
       {current.evidence && (
         <details className="study-evidence" key={current.question} open>
-          <summary>Extrait à interpréter</summary>
-          <blockquote>{current.evidence}</blockquote>
+          <summary>
+            {current.evidence.startsWith('English translation: ')
+              ? 'Translated excerpt'
+              : 'Original excerpt'}
+          </summary>
+          <blockquote>{current.evidence.replace(/^English translation: /, '')}</blockquote>
         </details>
       )}
       {!shown ? (
         <label className="study-input">
-          Ta réponse <span>(facultatif)</span>
+          Your answer <span>(optional)</span>
           <textarea
             value={response}
             onChange={(event) => {
@@ -395,21 +394,27 @@ function Exercise({
             }}
             rows={3}
             autoComplete="off"
-            placeholder="Explique l’idée avec tes mots, ici ou à voix haute."
+            placeholder="Explain the idea in your own words, here or out loud."
             aria-describedby="study-private"
           />
-          <small id="study-private">Ce brouillon disparaît à la fiche suivante.</small>
+          <small id="study-private">Your draft disappears when you move to the next card.</small>
         </label>
       ) : (
-        <div className="study-answer" ref={correction} role="region" aria-label="Corrigé" tabIndex={-1}>
+        <div
+          className="study-answer"
+          ref={correction}
+          role="region"
+          aria-label="Sample answer"
+          tabIndex={-1}
+        >
           {response.trim() && (
             <>
-              <div className="eyebrow">Ta réponse</div>
+              <div className="eyebrow">Your answer</div>
               <p>{response}</p>
             </>
           )}
           <div className="eyebrow">
-            {current.evidence ? 'Points à vérifier dans ta réponse' : 'Corrigé'}
+            {current.evidence ? 'What to check in your answer' : 'Sample answer'}
           </div>
           <p>{current.answer}</p>
         </div>
@@ -423,20 +428,20 @@ function Exercise({
             setRevealed(shown ? '' : current.question);
           }}
         >
-          {shown ? 'Reprendre ma réponse' : 'Voir le corrigé'}
+          {shown ? 'Edit my answer' : 'Show answer'}
         </button>
         <button className="text-action" disabled={saving} onClick={() => void advance('skip')}>
-          Passer <ArrowRight aria-hidden="true" />
+          Skip <ArrowRight aria-hidden="true" />
         </button>
       </div>
       {shown &&
         (practice ? (
           <button className="solid" disabled={saving} onClick={() => void advance('practice')}>
-            {last ? 'Terminer' : 'Fiche suivante'}
+            {last ? 'Finish' : 'Next card'}
           </button>
         ) : (
           <fieldset className="study-grading" disabled={saving}>
-            <legend>Avant de voir le corrigé, pouvais-tu l’expliquer ?</legend>
+            <legend>Could you explain it before you saw the answer?</legend>
             <div className="study-grade">
               {grades.map((grade, i) => {
                 const { days } = schedule(card, grade);
@@ -447,7 +452,7 @@ function Exercise({
                     onClick={() => void advance(grade)}
                   >
                     <span>{grade}</span>
-                    <small>{days === 1 ? 'Demain' : 'Dans ' + days + ' jours'}</small>
+                    <small>{days === 1 ? 'Tomorrow' : 'In ' + days + ' days'}</small>
                   </button>
                 );
               })}

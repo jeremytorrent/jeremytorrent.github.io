@@ -60,9 +60,9 @@ test('only a note-only change can be rebased on a matching delivery', () => {
 });
 
 test('the displayed provider is distinct from guides and unavailable results', () => {
-  assert.equal(studyLabel(study), 'Analyse OpenAI');
-  assert.equal(studyLabel(chatAnalysis), 'Analyse ChatGPT');
-  assert.equal(studyLabel({ ...study, engine: 'extract' }), 'Guide de lecture');
-  assert.equal(studyLabel({ ...study, engine: 'fallback' }), 'Guide de lecture');
-  assert.equal(studyLabel({ ...study, state: 'limited' }), 'Analyse indisponible');
+  assert.equal(studyLabel(study), 'OpenAI analysis');
+  assert.equal(studyLabel(chatAnalysis), 'ChatGPT analysis');
+  assert.equal(studyLabel({ ...study, engine: 'extract' }), 'Study guide');
+  assert.equal(studyLabel({ ...study, engine: 'fallback' }), 'Study guide');
+  assert.equal(studyLabel({ ...study, state: 'limited' }), 'Analysis unavailable');
 });

@@ -1,20 +1,20 @@
 import type { Entry, Study } from './types';
 
 export function studyLabel(study: Study) {
-  if (study.state === 'queued') return 'En préparation';
-  if (study.state === 'limited') return 'Analyse indisponible';
+  if (study.state === 'queued') return 'In progress';
+  if (study.state === 'limited') return 'Analysis unavailable';
   switch (study.engine) {
     case 'openai':
-      return 'Analyse OpenAI';
+      return 'OpenAI analysis';
     case 'chatgpt':
-      return 'Analyse ChatGPT';
+      return 'ChatGPT analysis';
     case 'gemini':
-      return 'Analyse Gemini';
+      return 'Gemini analysis';
     case 'extract':
     case 'fallback':
-      return 'Guide de lecture';
+      return 'Study guide';
     default:
-      return 'Fiche détaillée';
+      return 'Detailed card';
   }
 }
 

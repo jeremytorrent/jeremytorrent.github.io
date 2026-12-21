@@ -1,3 +1,4 @@
+import { displayTitle } from './types.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Bold, Heading2, CalendarDays, Maximize2, Minimize2, Quote, X } from 'lucide-react';
 import { useDialogHistory } from './navigation';
@@ -6,11 +7,11 @@ import type { Entry } from './types';
 type Props = { item: Entry; update: (entry: Entry) => Promise<void>; close: () => void };
 const limit = 150000;
 const timestamp = () =>
-  new Date().toLocaleString('fr-CH', {
+  new Date().toLocaleString('en-US', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
   });
 
@@ -57,11 +58,11 @@ export default function Notebook({ item, update, close }: Props) {
     if (lock.current || !dirty || composing) return;
     if (saved !== item.notes) {
       setError(
-        'La note a changé depuis son ouverture. Copie ton texte avant d’actualiser la bibliothèque.',
+        'These notes changed after you opened them. Copy your text before refreshing the library.',
       );
       return;
     }
-    if (emptying && !window.confirm('Effacer le contenu de tes notes sur cette fiche ?')) return;
+    if (emptying && !window.confirm('Clear all your notes on this card?')) return;
     lock.current = true;
     setSaving(true);
     setError('');
@@ -69,11 +70,11 @@ export default function Notebook({ item, update, close }: Props) {
       await update({ ...item, notes: text });
       confirmSave(text);
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Vérifie ta connexion.';
+      const message = e instanceof Error ? e.message : 'Check your connection.';
       setError(
-        'Notes non enregistrées. ' +
+        'Couldn’t save your notes. ' +
           message +
-          ' Copie ton texte avant de quitter ou d’actualiser la page.',
+          ' Copy your text before leaving or refreshing this page.',
       );
     } finally {
       lock.current = false;
@@ -89,7 +90,7 @@ export default function Notebook({ item, update, close }: Props) {
 
   function dismiss() {
     if (lock.current) return;
-    if (dirty && !window.confirm('Fermer sans enregistrer les dernières modifications ?')) return;
+    if (dirty && !window.confirm('Close without saving your latest changes?')) return;
     close();
   }
 
@@ -100,10 +101,10 @@ export default function Notebook({ item, update, close }: Props) {
     const selected = text.slice(a, b);
     const line = a && text.charAt(a - 1) !== '\n' ? '\n' : '';
     const formats = {
-      title: [line + '## ', selected || 'Titre', '\n'],
-      bold: ['**', selected || 'texte', '**'],
+      title: [line + '## ', selected || 'Subheading', '\n'],
+      bold: ['**', selected || 'text', '**'],
       date: [line + timestamp() + '\n', selected, ''],
-      quote: ['« ', selected || 'citation', ' » (p. …)'],
+      quote: ['“', selected || 'quote', '” (p. …)'],
     };
     const [prefix, inside, suffix] = formats[kind];
     const value = text.slice(0, a) + prefix + inside + suffix + text.slice(b);
@@ -141,33 +142,33 @@ export default function Notebook({ item, update, close }: Props) {
     >
       <header>
         <div>
-          <strong id="notebook-heading">Notes personnelles</strong>
-          <span title={item.title}>{item.title}</span>
+          <strong id="notebook-heading">Personal notes</strong>
+          <span title={displayTitle(item)}>{displayTitle(item)}</span>
         </div>
         <button
           type="button"
           onClick={() => expand(!expanded)}
-          aria-label={expanded ? 'Réduire' : 'Plein écran'}
-          title={expanded ? 'Réduire' : 'Plein écran'}
+          aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+          title={expanded ? 'Exit full screen' : 'Full screen'}
         >
           {expanded ? <Minimize2 /> : <Maximize2 />}
         </button>
-        <button type="button" disabled={saving} onClick={dismiss} aria-label="Fermer les notes">
+        <button type="button" disabled={saving} onClick={dismiss} aria-label="Close notes">
           <X />
         </button>
       </header>
-      <div className="nb-tools" role="group" aria-label="Insérer dans les notes">
-        <button type="button" onClick={() => insert('title')} title="Sous-titre" aria-label="Sous-titre">
+      <div className="nb-tools" role="group" aria-label="Insert into notes">
+        <button type="button" onClick={() => insert('title')} title="Subheading" aria-label="Subheading">
           <Heading2 />
         </button>
-        <button type="button" onClick={() => insert('bold')} title="Gras" aria-label="Gras">
+        <button type="button" onClick={() => insert('bold')} title="Bold" aria-label="Bold">
           <Bold />
         </button>
-        <button type="button" onClick={() => insert('quote')} title="Citation et page">
+        <button type="button" onClick={() => insert('quote')} title="Quote and page number">
           <Quote />
-          <span>Citation</span>
+          <span>Quote</span>
         </button>
-        <button type="button" onClick={() => insert('date')} title="Date et heure">
+        <button type="button" onClick={() => insert('date')} title="Date and time">
           <CalendarDays />
           <span>Date</span>
         </button>
@@ -175,7 +176,7 @@ export default function Notebook({ item, update, close }: Props) {
       <textarea
         ref={input}
         name="notes"
-        aria-label="Mes notes personnelles"
+        aria-label="My personal notes"
         value={text}
         maxLength={limit}
         autoComplete="off"
@@ -184,7 +185,7 @@ export default function Notebook({ item, update, close }: Props) {
         onCompositionStart={() => compose(true)}
         onCompositionEnd={() => compose(false)}
         onChange={(e) => write(e.currentTarget.value)}
-        placeholder="Écris librement ici. Tu peux noter une idée, une citation avec sa page, une critique ou une piste pour ta thèse."
+        placeholder="Jot down an idea, a quote with a page number, a critique, or a possible direction for your dissertation."
       />
       {error && (
         <div role="alert">
@@ -196,28 +197,32 @@ export default function Notebook({ item, update, close }: Props) {
               input.current?.select();
             }}
           >
-            Sélectionner tout
+            Select all
           </button>
         </div>
       )}
       <footer>
         <div>
           <small>
-            {words.toLocaleString('fr-CH')} mot{words === 1 ? '' : 's'}
-            {text.length >= limit - 5000 ? ' · ' + (limit - text.length) + ' caractères restants' : ''}
+            {words.toLocaleString('en-US')} word{words === 1 ? '' : 's'}
+            {text.length >= limit - 5000
+              ? ' · ' +
+                (limit - text.length).toLocaleString('en-US') +
+                (limit - text.length === 1 ? ' character left' : ' characters left')
+              : ''}
           </small>
           <span role="status">
             {saving
-              ? 'Enregistrement…'
+              ? 'Saving…'
               : error
-                ? 'Échec de l’enregistrement'
+                ? 'Save failed'
                 : emptying
-                  ? 'Effacement à confirmer'
+                  ? 'Confirm to clear notes'
                   : dirty
-                    ? 'Modifications en cours'
+                    ? 'Unsaved changes'
                     : saved
-                      ? 'Notes enregistrées'
-                      : 'Enregistrement automatique'}
+                      ? 'Notes saved'
+                      : 'Autosave on'}
           </span>
         </div>
         <button
@@ -225,9 +230,9 @@ export default function Notebook({ item, update, close }: Props) {
           className="nb-save"
           onClick={() => void save()}
           disabled={!dirty || saving || composing}
-          title="Enregistrer maintenant (Ctrl ou ⌘ + S)"
+          title="Save now (Ctrl or ⌘ + S)"
         >
-          {error ? 'Réessayer' : 'Enregistrer'}
+          {error ? 'Try again' : 'Save'}
         </button>
       </footer>
     </dialog>

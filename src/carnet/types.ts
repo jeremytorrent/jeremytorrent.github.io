@@ -41,6 +41,7 @@ export interface Entry {
   review?: { due: string; level: number; last: string };
   id: string;
   title: string;
+  englishTitle?: { original: string; text: string };
   kind: string;
   domain: string;
   autoDomain?: boolean;
@@ -59,4 +60,12 @@ export interface Entry {
   archived: boolean;
   updated: number;
   created: number;
+}
+
+// An English display title is separate from the published title used for citations and duplicates.
+// Editing the original title invalidates the translation immediately.
+export function displayTitle(item: Pick<Entry, 'title' | 'englishTitle'>) {
+  return item.englishTitle?.original === item.title && item.englishTitle.text.trim()
+    ? item.englishTitle.text
+    : item.title;
 }

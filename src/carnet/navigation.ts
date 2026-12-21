@@ -2,6 +2,19 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { WatchState } from './types';
 
 const pages = [
+  'cards',
+  'favorites',
+  'documents',
+  'review',
+  'archives',
+  'settings',
+  'papers',
+  'alerts',
+  'research',
+  'map',
+];
+// Keep existing bookmarks and links sent before the language change working.
+const previousPages = [
   'fiches',
   'favoris',
   'documents',
@@ -28,11 +41,13 @@ export const startRoute = {
 export type Route = typeof startRoute;
 function firstRoute(): Route {
   const hash = location.hash.slice(1);
-  const mode = ['analyse-doi', 'verify-security'].includes(hash) ? 5 : Math.max(0, pages.indexOf(hash));
+  const mode = ['analyse-doi', 'doi-analysis', 'verify-security'].includes(hash)
+    ? 5
+    : Math.max(0, pages.indexOf(hash), previousPages.indexOf(hash));
   return { ...startRoute, mode };
 }
 function address(route: Route) {
-  return location.pathname + location.search + '#' + (route.selected ? 'fiche' : pages[route.mode]);
+  return location.pathname + location.search + '#' + (route.selected ? 'card' : pages[route.mode]);
 }
 
 type Visit = { key: string; route: Route; y: number; previous?: string };

@@ -1,144 +1,165 @@
+import { displayTitle } from './types.ts';
 import { doiKey } from './references.ts';
 import type { Entry } from './types.ts';
 
 export type Match = { item: Entry; score: number; reasons: string[]; manual: boolean };
 export type Discovery = ReturnType<typeof buildDiscovery>;
 
-// Terms in the same row share a search key. Longer concepts are indexed in
-// addition to their words, so “relative age” is more specific than “age”.
+// The first term in each row is the English label shown in the UI.
+// Index each phrase alongside its words so "relative age" outranks "age".
 const words = [
   'Sport|sportif|sportive|sporting',
-  'Athlète|athlete|athletic|athletics',
-  'Joueur|player|joueuse',
+  'Athlete|athletic|athletics',
+  'Player|joueur|joueuse',
   'Football|soccer|footballeur|footballeuse',
-  'Équipe|team|squad',
-  'Entraîneur|coach|coaches|coaching|entraineuse',
-  'Entraînement|training|entrainements',
-  'Jeunes|youth|young|jeune|junior',
-  'Université|college|collegiate|intercollegiate|university|universities|universitaire',
-  'Académie|academy|academies',
+  'Team|équipe|squad',
+  'Coach|entraîneur|coaches|coaching|entraineuse',
+  'Training|entraînement|entrainements|formation',
+  'Youth|jeunes|young|jeune|junior',
+  'University|université|college|collegiate|intercollegiate|universities|universitaire',
+  'Academy|académie|academies',
   'Talent|talentueux|talented',
-  'Sélection|select|selecting|selected|selectionner|selectionnent|selector|selectionneur',
-  'Recrutement|recruitment|recruit|recruiting|hiring|recruter',
-  'Mobilité|mobility',
-  'Transfert|transfer|transferred|transferring',
-  'Carrière|career',
-  'Parcours|pathway',
+  'Selection|select|selecting|selected|selectionner|selectionnent|selector|selectionneur',
+  'Recruitment|recrutement|recruit|recruiting|hiring|recruter',
+  'Mobility|mobilité',
+  'Transfer|transfert|transferred|transferring',
+  'Career|carrière',
+  'Pathway|parcours',
   'Maturation|maturity|maturite',
-  'Naissance|birth',
-  'Relatif|relative',
-  'Développement|development|developmental|developpemental|developpementale|developper',
-  'Opportunité|opportunity|opportunities|occasion',
-  'Accès|access',
-  'Attribution|allocation|allocate|allocating|allocated|repartition|attribuer|attribuent|attribue|repartir|assignment|assigning|assigned|confier|confient',
-  'Responsabilité|responsibility|responsibilities',
-  'Tâche|task',
-  'Rôle|roles',
-  'Incertitude|uncertainty|uncertain|incertain',
-  'Jugement|judgment|judgement|judging',
-  'Preuves|evidence|preuve',
-  'Biais|bias|biases|biased|biaise',
-  'Potentiel|potential',
-  'Évaluation|assessment|assessing|evaluation|evaluer|evaluent',
-  'Décision|deciding|decide|decident|decider|decisionnel|decisionnelle',
-  'Apprentissage|learning|learn|learned|apprennent|apprendre',
-  'Échec|failure',
-  'Organisation|organization|organizational|organisational|organisationnel|organisationnelle',
+  'Birth|naissance',
+  'Relative|relatif',
+  'Development|développement|developmental|developpemental|developpementale|developper',
+  'Opportunity|opportunité|opportunities|occasion',
+  'Access|accès',
+  'Allocation|attribution|allocate|allocating|allocated|repartition|attribuer|attribuent|attribue|repartir|assignment|assigning|assigned|confier|confient',
+  'Responsibility|responsabilité|responsibilities',
+  'Task|tâche',
+  'Role|roles',
+  'Uncertainty|incertitude|uncertain|incertain|incertaine',
+  'Judgment|jugement|judgement|judging',
+  'Evidence|preuves|preuve',
+  'Bias|biais|biases|biased|biaise',
+  'Potential|potentiel',
+  'Assessment|evaluation|assessing|evaluer|evaluent',
+  'Decision|deciding|decide|decident|decider|decisionnel|decisionnelle',
+  'Learning|apprentissage|learn|learned|apprennent|apprendre',
+  'Failure|échec',
+  'Organization|organisation|organizational|organisational|organisationnel|organisationnelle',
   'Institution|institutional|institutionnel|institutionnelle',
-  'Gestion|management|managerial',
-  'Gouvernance|governance',
-  'Fédération|federation',
-  'Dirigeant|leader|executive',
-  'Politique|policy|policies',
+  'Management|gestion|managerial',
+  'Governance|gouvernance',
+  'Federation',
+  'Leader|dirigeant|executive',
+  'Policy|politique|policies',
   'Public|publique',
-  'Financement|funding|financing',
-  'Ressources|resource|ressource',
-  'Indicateur|indicator|metric',
-  'Mesure|measurement',
-  'Redevabilité|accountability|responsabilisation',
-  'Incitation|incentive',
-  'Comportement|behavior|behaviour|behavioral|behavioural',
-  'Confiance|trust|confidence',
-  'Contrainte|constraint',
-  'Autorité|authority',
-  'Épistémique|epistemic',
-  'Enseignement|teaching',
-  'Enseignant|teacher|enseignante',
-  'Santé|health',
-  'Blessure|injury|injuries',
-  'Psychologie|psychology|psychological|psychologique',
-  'Équité|equity|fairness',
-  'Genre|gender',
-  'Femmes|woman|women|female|feminin|feminine',
-  'Inégalité|inequality|inequalities',
-  'Éthique|ethics|ethical',
-  'Diversité|diversity',
-  'Entretien|interview',
-  'Quantitatif|quantitative',
-  'Qualitatif|qualitative',
+  'Funding|financement|financing',
+  'Resources|ressources|resource|ressource',
+  'Indicator|indicateur|metric',
+  'Measurement|mesure',
+  'Accountability|redevabilité|responsabilisation',
+  'Incentive|incitation',
+  'Behavior|comportement|behaviour|behavioral|behavioural',
+  'Trust|confiance|confidence',
+  'Constraint|contrainte',
+  'Authority|autorité',
+  'Epistemic|épistémique',
+  'Teaching|enseignement',
+  'Teacher|enseignant|enseignante',
+  'Health|santé',
+  'Injury|blessure|injuries',
+  'Psychology|psychologie|psychological|psychologique',
+  'Equity|équité|fairness',
+  'Gender|genre',
+  'Women|femmes|woman|female|feminin|feminine',
+  'Inequality|inégalité|inequalities',
+  'Ethics|éthique|ethical',
+  'Diversity|diversité',
+  'Interview|entretien',
+  'Quantitative|quantitatif',
+  'Qualitative|qualitatif',
   'Longitudinal|longitudinale',
-  'Échantillonnage|sampling',
-  'Enquête|survey',
+  'Sampling|échantillonnage',
+  'Survey|enquête',
   'NCAA',
   'NIL',
   'RAE',
   'DAQ',
-  'RH|hrm',
-  'IA|ai',
+  'HR|RH|hrm',
+  'AI|IA',
   'Hockey',
   'Basketball|basket',
+  'Men|male|hommes|homme|masculin',
+  'Economics|économie|economic|économique',
+  'Movement|mouvement',
+  'Succession|successeur|successor',
+  'Sociology|sociologie|sociological|sociologique',
+  'Method|méthode',
+  'School|école|scolaire',
+  'Inclusion|inclusive|inclusif',
+  'Financial|financier|financière',
+  'Director|directeur|directrice',
 ];
 const phrases = [
-  'Âge relatif|relative age|birth quarter|trimestre de naissance|relative age effect|RAE',
-  'Temps de jeu|playing time|playing minutes|minutes played|minutes de jeu|minutage',
-  'Sport universitaire|college athletics|college sports|student athlete|college athlete|varsity sport|NCAA',
+  'Relative age|âge relatif|birth quarter|trimestre de naissance|relative age effect|RAE',
+  'Playing time|temps de jeu|playing minutes|minutes played|minutes de jeu|minutage',
+  'College sports|sport universitaire|college athletics|student athlete|college athlete|varsity sport|NCAA',
   'NCAA|national collegiate athletic association',
-  'Portail des transferts|transfer portal',
+  'Transfer portal|portail des transferts',
   'NIL|name image likeness',
-  'Centre de formation|youth academy|football academy|soccer academy',
-  'Détection des talents|talent identification|talent detection|identification des talents|scouting',
-  'Développement des talents|talent development',
-  'Gestion des talents|talent management',
-  'Développement des athlètes|athlete development|player development|formation des joueurs',
-  'Sélection des athlètes|athlete selection|player selection|selection des joueurs',
-  'Opportunités de développement|developmental opportunities|development opportunities',
-  'Attribution des opportunités|opportunity allocation|allocation of opportunities|allocation of developmental opportunities',
-  'Prise de décision|decision making',
-  'Architecture de décision|decision architecture|DAQ',
-  'Qualité des décisions|decision quality|quality of decisions',
-  'Échantillonnage sélectif|selective sampling',
-  'Biais d’échantillonnage|sampling bias',
-  'Biais de sélection|selection bias|sample selection bias',
-  'Biais de confirmation|confirmation bias',
-  'Biais de survie|survivorship bias',
-  'Prophétie autoréalisatrice|self fulfilling prophecy|self fulfilling prophecies',
-  'Apprentissage organisationnel|organizational learning|learning in organizations',
-  'Retour sur la performance|performance feedback',
-  'Effet Matthieu|Matthew effect',
-  'Piège de l’apprentissage|learning trap|hot stove effect',
-  'Dépendance au sentier|path dependence|path dependency',
-  'Exploitation et exploration|exploration and exploitation',
-  'Gouvernance du sport|sport governance|governance of sport|gouvernance sportive',
-  'Fédération sportive|sport federation|national governing body|sport governing body',
-  'Conseil d’administration|board of directors|governing board',
-  'Politique sportive|sport policy',
-  'Gestion publique|public management|public administration',
-  'Capacité d’adaptation|adaptive capacity|capacite adaptative',
-  'Mesure de performance|performance measurement|performance measures',
-  'Indicateur de performance|performance indicator|performance metrics',
-  'Pilotage de la performance|performance management|gestion de la performance',
-  'Contournement des objectifs|target gaming|gaming performance|gaming the system',
-  'Changement d’entraîneur|coach turnover|coach succession|coaching change|coach dismissal|managerial turnover',
-  'Ressources humaines|human resources|human resource management|HRM',
-  'Autorité épistémique|epistemic authority',
-  'Éducation physique|physical education',
-  'Santé mentale|mental health',
-  'Étude de cas|case study|case studies',
-  'Revue systématique|systematic review',
-  'Méta-analyse|meta analysis|meta analyses',
-  'Analyse thématique|thematic analysis',
-  'Méthodes mixtes|mixed methods',
-  'Intelligence artificielle|artificial intelligence',
+  'Youth academy|centre de formation|football academy|soccer academy',
+  'Talent identification|détection des talents|talent detection|identification des talents|scouting',
+  'Talent development|développement des talents',
+  'Talent management|gestion des talents',
+  'Athlete development|développement des athlètes|player development|formation des joueurs',
+  'Athlete selection|sélection des athlètes|player selection|selection des joueurs',
+  'Development opportunities|opportunités de développement|developmental opportunities',
+  'Opportunity allocation|attribution des opportunités|allocation of opportunities|allocation of developmental opportunities',
+  'Decision-making|prise de décision|decision making',
+  'Decision architecture|architecture de décision|DAQ',
+  'Decision quality|qualité des décisions|quality of decisions',
+  'Selective sampling|échantillonnage sélectif',
+  'Sampling bias|biais d’échantillonnage',
+  'Selection bias|biais de sélection|sample selection bias',
+  'Confirmation bias|biais de confirmation',
+  'Survivorship bias|biais de survie',
+  'Self-fulfilling prophecy|prophétie autoréalisatrice|self fulfilling prophecy|self fulfilling prophecies',
+  'Organizational learning|apprentissage organisationnel|learning in organizations',
+  'Performance feedback|retour sur la performance',
+  'Matthew effect|effet Matthieu',
+  'Learning trap|piège de l’apprentissage|hot stove effect',
+  'Path dependence|dépendance au sentier|path dependency',
+  'Exploration and exploitation|exploitation et exploration',
+  'Sports governance|gouvernance du sport|sport governance|governance of sport|gouvernance sportive',
+  'Sports federation|fédération sportive|sport federation|national governing body|sport governing body',
+  'Board of directors|conseil d’administration|governing board',
+  'Sports policy|politique sportive|sport policy',
+  'Public management|gestion publique|public administration',
+  'Adaptive capacity|capacité d’adaptation|capacite adaptative',
+  'Performance measurement|mesure de performance|performance measures',
+  'Performance indicator|indicateur de performance|performance metrics',
+  'Performance management|pilotage de la performance|gestion de la performance',
+  'Target gaming|contournement des objectifs|gaming performance|gaming the system',
+  'Coaching change|changement d’entraîneur|coach turnover|coach succession|coach dismissal|managerial turnover',
+  'Human resources|ressources humaines|human resource management|HRM',
+  'Epistemic authority|autorité épistémique',
+  'Physical education|éducation physique',
+  'Mental health|santé mentale',
+  'Case study|étude de cas|case studies',
+  'Systematic review|revue systématique',
+  'Meta-analysis|méta-analyse|meta analysis|meta analyses',
+  'Thematic analysis|analyse thématique',
+  'Mixed methods|méthodes mixtes',
+  'Artificial intelligence|intelligence artificielle',
+  'Literature review|revue de littérature',
+  'Cross-sectional study|étude transversale',
+  'Randomized trial|randomized controlled trial|randomised trial|randomised controlled trial|essai randomisé|essai contrôlé randomisé',
+  'Longitudinal study|étude longitudinale|suivi longitudinal',
+  'Cohort study|étude de cohorte',
+  'Supply chain|chaîne d’approvisionnement',
+  'Social inclusion|inclusion sociale',
+  'Financial performance|performance financière',
+  'First team|équipe première',
+  'Player recruitment|recrutement des joueurs',
 ];
 
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe');
@@ -151,8 +172,10 @@ const stop = new Set(
     'a au aux avec ce ces cet cette chez comme comment dans de des du elle elles en entre est et fait font il ils je la le les leur leurs ma mes mon nous ne on ou par pas peut peuvent plus pour pourquoi que quel quelle quelles quels qui sa se ses son sont sur t tu un une vous ' +
     'afin ainsi aussi ont etre ete selon serait sous quand parmi autour avoir partir vers dont sans face lien liens mesure maniere facon trouve trouver pertinente pertinent pertinents pertinentes peux donne manque niveau permet permettent explique expliquer comprendre existe existez influence influencent impact affecte affectent effet effets recherche question article references reference bibliographie travaux etude etudes litterature revue ' +
     'a an and are as at be been being between by can do does did for from has have had how in into is it may of on or our out that the their these this those through to under upon using use was were we what when where which who why will with within without ' +
-    'about after all also among both but could during each first its more most not one other over some than they two whether while would i want find papers articles study studies study research paper literature effect effects influence affect impact review ' +
-    'results resultats result findings found show data abstract resume scientifique scientific implications analysis analyse analyses based approach perspective ainsi different differences context contexte rapport process processus understanding examine examining'
+    'about after all also among both but could during each first its more most not one other over some than they two whether while would i want find papers articles study studies research paper literature effect effects influence affect impact review ' +
+    'please give me my you your should might get make makes relevant related references reference bibliography question questions library cards looking search publication publications works published recent latest ' +
+    'bibliotheque fiche fiches cherche chercher moi propos aide quoi ensemble recents recentes ' +
+    'results resultats result resultat finding findings found show shows data abstract resume scientifique scientific implications analysis analyse analyses based approach perspective ainsi different differences context contexte rapport process processus understanding examine examining'
   ).split(' '),
 );
 const labels = new Map<string, string>();
@@ -232,7 +255,7 @@ function indexField(vector: Vector, text: string, weight: number) {
     freq.set(key, tf);
     // Saturate within a field. Repetition in a long abstract can't outweigh the title.
     const strength = weight * (1 + (0.45 * (tf - 1)) / (tf + 1));
-    add(vector, key, strength, labels.get(key) ?? natural(token));
+    add(vector, key, strength, raw === 'soccer' ? 'Soccer' : (labels.get(key) ?? natural(token)));
   }
 }
 
@@ -246,13 +269,19 @@ function sourceText(body: string) {
       const i = section.indexOf('\n');
       if (i < 0) return '';
       const heading = clean(section.slice(0, i));
+      const content = section.slice(i + 1);
+      if (/^(methods mentioned|methodes mentionnees)$/.test(heading)) {
+        // In generated guides only the method names are specific to the paper.
+        const methods = [...content.matchAll(/^\*\*([^*\n]+)\*\*/gm)];
+        if (methods.length) return methods.map((m) => m[1]).join(' ');
+      }
       if (
-        !/^(resultats|passage repere|notice d origine|resume|abstract|findings|demarche|question et concepts|ce que les auteurs avancent)\b/.test(
+        !/^(results|findings|selected passage|original excerpt|original reference|full abstract|abstract|methods|approach|(?:research )?question and concepts|what the authors (?:argue|report|found)|resultats|passage repere|notice d origine|resume|methodes mentionnees|demarche|question et concepts|ce que les auteurs avancent)\b/.test(
           heading,
         )
       )
         return '';
-      return section.slice(i + 1).replace(/Extrait en langue originale|https?:\/\/\S+/gi, ' ');
+      return content.replace(/Original excerpt|Extrait en langue originale|https?:\/\/\S+/gi, ' ');
     })
     .join(' ')
     .slice(0, 4800);
@@ -272,15 +301,16 @@ function describe(item: Entry): Doc {
   const vector: Vector = new Map();
   const doi = item.links.map((link) => doiKey(link.url)).find(Boolean) ?? '';
   indexField(vector, item.title, 3.6);
+  if (displayTitle(item) !== item.title) indexField(vector, displayTitle(item), 3.6);
   const relevant = [item.study, item.chatAnalysis].filter(
     (s) => s?.state === 'ready' && (!doi || s.doi === doi),
   );
   const tags = [...item.tags, ...relevant.flatMap((s) => s?.tags ?? [])];
   for (const tag of new Set(tags))
-    if (!/^lecture scientifique$/i.test(tag)) indexField(vector, tag, 1.95);
+    if (!/^(?:research reading|lecture scientifique)$/i.test(tag)) indexField(vector, tag, 1.95);
   const summaries = new Set([item.summary, ...relevant.map((s) => s?.summary ?? '')]);
   for (const summary of summaries)
-    if (!/^Repères dans (le texte|le résumé)/i.test(summary))
+    if (!/^(?:Topics in the (?:abstract|full text)|Repères dans (?:le texte|le résumé))/i.test(summary))
       indexField(vector, summary.slice(0, 3800), 1.2);
   for (const body of [item.body, ...relevant.map((s) => s?.body ?? '')])
     if (body.includes('#')) {
@@ -302,7 +332,7 @@ type Candidate = { score: number; hits: Hit[]; strong: number; manual: boolean }
 const empty = (): Candidate => ({ score: 0, hits: [], strong: 0, manual: false });
 
 function reasons(candidate: Candidate) {
-  const result: string[] = candidate.manual ? ['Lien manuel'] : [];
+  const result: string[] = candidate.manual ? ['Manual link'] : [];
   for (const hit of candidate.hits.sort((a, b) => b.value - a.value)) {
     const name = clean(hit.label);
     if (!result.some((r) => clean(r).includes(name) || name.includes(clean(r)))) result.push(hit.label);
@@ -321,8 +351,8 @@ function rank(matches: Map<Doc, Candidate>, limit: number, source?: Doc) {
     ([a, x], [b, y]) =>
       Number(y.manual) - Number(x.manual) ||
       y.score - x.score ||
-      b.item.year.localeCompare(a.item.year) ||
-      a.item.title.localeCompare(b.item.title, 'fr'),
+      b.item.year.localeCompare(a.item.year, 'en-US') ||
+      displayTitle(a.item).localeCompare(displayTitle(b.item), 'en-US'),
   );
   for (const [doc, candidate] of sorted) {
     const key = identity(doc);
@@ -360,7 +390,7 @@ export function buildDiscovery(items: Entry[]) {
     for (const name of doc.authors) addPosting('author:' + name, doc);
     if (doc.doi) addPosting('doi:' + doc.doi, doc);
     if (item.year) addPosting('year:' + item.year, doc);
-    if (item.domain && item.domain !== 'À classer') addPosting('domain:' + clean(item.domain), doc);
+    if (item.domain && item.domain !== 'Unclassified') addPosting('domain:' + clean(item.domain), doc);
     for (const id of item.related) {
       if (id === item.id) continue;
       connect(item.id, id);
@@ -378,14 +408,14 @@ export function buildDiscovery(items: Entry[]) {
     const text = clean(q);
     const doi = doiKey(q);
     const tokens: Vector = new Map();
-    if (doi) add(tokens, 'doi:' + doi, 5, 'DOI exact');
+    if (doi) add(tokens, 'doi:' + doi, 5, 'Exact DOI');
     else {
       indexField(tokens, q, 1);
-      if (tokens.has('@NCAA')) tokens.delete('@Sport universitaire');
-      if (postings.has('domain:' + text)) add(tokens, 'domain:' + text, 0.55, 'Même domaine');
+      if (tokens.has('@NCAA')) tokens.delete('@College sports');
+      if (postings.has('domain:' + text)) add(tokens, 'domain:' + text, 0.55, 'Same domain');
       for (const word of text.split(' ')) {
         if (postings.has('author:' + word))
-          add(tokens, 'author:' + word, 1.5, 'Auteur · ' + natural(word));
+          add(tokens, 'author:' + word, 1.5, 'Author · ' + natural(word));
         if (/^(19|20)\d{2}$/.test(word)) add(tokens, 'year:' + word, 0.6, word);
       }
     }
@@ -399,7 +429,7 @@ export function buildDiscovery(items: Entry[]) {
       for (const doc of postings.get(key) ?? []) {
         // A saved reading list often has the query itself as its title.
         // It belongs on the map, but is not another bibliographic reference.
-        if (doc.item.kind === 'Bibliographie' || doc.item.kind === 'Note') continue;
+        if (doc.item.kind === 'Bibliography' || doc.item.kind === 'Note') continue;
         const hit = matches.get(doc) ?? empty();
         const value = importance * (doc.vector.get(key)?.weight ?? 2.5);
         hit.score += value;
@@ -460,7 +490,7 @@ export function buildDiscovery(items: Entry[]) {
       }
       if (
         source.item.domain &&
-        source.item.domain !== 'À classer' &&
+        source.item.domain !== 'Unclassified' &&
         source.item.domain === doc.item.domain
       )
         hit.score *= 1.12;

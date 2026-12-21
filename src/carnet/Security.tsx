@@ -14,26 +14,24 @@ function Enrolment({ setup }: { setup: db.Setup }) {
   return (
     <div className="pairing">
       <p>
-        Dans Google Authenticator ou une application compatible, touche + puis scanne ce QR code.
+        Open Google Authenticator or a compatible app, tap +, and scan this QR code.
       </p>
       <img
         src={setup.qr}
-        alt="QR code à scanner dans ton application"
+        alt="QR code for your authenticator app"
         width="204"
         height="204"
         referrerPolicy="no-referrer"
       />
       <details>
-        <summary>Sur le même téléphone ? Afficher la clé</summary>
+        <summary>On the same phone? Show setup key</summary>
         <p>
-          Choisis « Saisir une clé de configuration », donne un nom au compte et sélectionne « Basée
-          sur l’heure ».
+          Choose “Enter a setup key,” name the account, and select “Time based.”
         </p>
         <code dir="ltr">{setup.secret}</code>
       </details>
       <small>
-        Cette clé permet de générer tes codes. Ne la partage jamais et ne conserve aucune capture
-        d’écran.
+        This key generates your codes. Never share it or save a screenshot.
       </small>
     </div>
   );
@@ -41,7 +39,7 @@ function Enrolment({ setup }: { setup: db.Setup }) {
 function OTP({
   submit,
   busy,
-  label = 'Valider le code',
+  label = 'Verify code',
   children,
 }: {
   submit: (code: string) => void;
@@ -62,7 +60,7 @@ function OTP({
     <form onSubmit={send} className="otp-form">
       <fieldset disabled={busy}>
         <label>
-          Code à 6 chiffres
+          6-digit code
           <input
             name="otp"
             inputMode="numeric"
@@ -78,7 +76,7 @@ function OTP({
         </label>
         {children}
         <button className="gate-submit solid" type="submit">
-          {busy ? 'Vérification…' : label}
+          {busy ? 'Verifying…' : label}
         </button>
       </fieldset>
     </form>
@@ -98,7 +96,7 @@ function DevicePicker({
   if (devices.length < 2) return null;
   return (
     <label>
-      Appareil
+      Device
       <select value={selected} onChange={(e) => select(e.target.value)} disabled={busy}>
         {devices.map((d) => (
           <option key={d.id} value={d.id}>
@@ -110,9 +108,9 @@ function DevicePicker({
   );
 }
 const wrong =
-  'Code non validé. Attends le prochain code, vérifie l’heure de ton téléphone et réessaie.';
+  'The code didn’t work. Check the time on your phone and try again with the next code.';
 const unavailable =
-  'Connexion au service interrompue. Actualise cette page pour vérifier ton accès.';
+  'Connection lost. Refresh this page to verify your access.';
 function Idle({ seconds, children }: { seconds: number; children: ReactNode }) {
   const [warning, warn] = useState('');
   const [locked, lock] = useState(false);
@@ -145,9 +143,9 @@ function Idle({ seconds, children }: { seconds: number; children: ReactNode }) {
         last = now;
       warn(
         max - now < 120000
-          ? 'Fin de session dans moins de deux minutes. Enregistre tes modifications.'
+          ? 'Your session ends in less than two minutes. Save your changes.'
           : now - last >= 1680000
-            ? 'Verrouillage imminent. Touche l’écran ou appuie sur une touche pour continuer.'
+            ? 'Your library will lock soon. Tap the screen or press a key to continue.'
             : '',
       );
       if (
@@ -171,7 +169,7 @@ function Idle({ seconds, children }: { seconds: number; children: ReactNode }) {
           .catch(() => {
             sent = now - 35000;
             if (now - checked > 120000)
-              warn('Connexion perdue. Vérifie le réseau avant de modifier tes fiches.');
+              warn('Connection lost. Check your network before editing any cards.');
           })
           .finally(() => {
             inflight = false;
@@ -187,7 +185,7 @@ function Idle({ seconds, children }: { seconds: number; children: ReactNode }) {
       for (const ev of events) document.removeEventListener(ev, check, true);
     };
   }, [seconds]);
-  if (locked) return <p className="loading">Verrouillage…</p>;
+  if (locked) return <p className="loading">Locking your library…</p>;
   return (
     <>
       {warning && (
@@ -257,7 +255,7 @@ export default function Security({ children }: { children: ReactNode }) {
     try {
       setPending(await db.beginSetup(false));
     } catch {
-      alert('Impossible de préparer le QR code. Actualise la page ou réessaie dans une minute.');
+      alert('Couldn’t generate the QR code. Refresh the page or try again in a minute.');
     } finally {
       wait(false);
     }
@@ -296,12 +294,12 @@ export default function Security({ children }: { children: ReactNode }) {
         {failedToRemember && (
           <div className="trust-notice" role="status">
             <span>
-              Connexion réussie. Impossible de mémoriser ce navigateur. Le code pourra être demandé
-              à ta prochaine connexion.
+              You’re signed in. We couldn’t remember this browser, so you may need a code
+              next time you sign in.
             </span>
             <button
               className="round"
-              aria-label="Fermer le message"
+              aria-label="Dismiss message"
               onClick={() => setFailedToRemember(false)}
             >
               <X size={18} />
@@ -311,7 +309,7 @@ export default function Security({ children }: { children: ReactNode }) {
         {children}
       </Idle>
     );
-  if (!devices && !error) return <p className="loading">Vérification de la session…</p>;
+  if (!devices && !error) return <p className="loading">Checking your session…</p>;
   return (
     <main className="gate mfa">
       <div className="gate-panel">
@@ -320,37 +318,37 @@ export default function Security({ children }: { children: ReactNode }) {
             <ShieldCheck />
             Jeremy Torrent
           </div>
-          <h1>Bibliothèque</h1>
+          <h1>Library</h1>
           <OpenBook />
         </div>
         <div className="gate-form">
           <p className="gate-private">
             <KeyRound size={17} />
-            Étape 2 sur 2
+            Step 2 of 2
           </p>
           <h2>
             {!devices
-              ? 'Accès protégé'
+              ? 'Protected access'
               : devices.length
-                ? 'Code de sécurité'
-                : 'Configurer la double authentification'}
+                ? 'Security code'
+                : 'Set up two-step verification'}
           </h2>
           {devices && devices.length === 0 && !pending && (
             <>
               <p className="gate-intro">
-                Prépare Google Authenticator ou une autre application de codes temporaires. Tu
-                pourras ajouter un appareil de secours dans « Mon espace ».
+                Have Google Authenticator or another authenticator app ready.
+                You can add a backup device later in your account settings.
               </p>
               <button className="gate-submit" disabled={busy} onClick={start}>
                 <Smartphone size={18} />
-                Configurer mon application
+                Set up authenticator app
               </button>
             </>
           )}
           {pending && <Enrolment setup={pending} />}
           {devices && devices.length > 0 && (
             <p className="gate-intro">
-              Saisis le code affiché dans ton application d’authentification.
+              Enter the code from your authenticator app.
             </p>
           )}
           {devices && (
@@ -367,10 +365,10 @@ export default function Security({ children }: { children: ReactNode }) {
                     onChange={(e) => choose(e.target.checked)}
                     aria-describedby="trust-help"
                   />
-                  Faire confiance à ce navigateur pendant 30 jours
+                  Trust this browser for 30 days
                 </label>
                 <small id="trust-help">
-                  Uniquement sur ton appareil personnel. Ton mot de passe restera nécessaire.
+                  Only do this on your own device. You’ll still need your password.
                 </small>
               </div>
             </OTP>
@@ -384,11 +382,11 @@ export default function Security({ children }: { children: ReactNode }) {
                 refresh((i) => i + 1);
               }}
             >
-              Réessayer
+              Try again
             </button>
           )}
           <button className="gate-switch" disabled={busy} onClick={() => void db.logout()}>
-            Retour à la connexion
+            Back to sign-in
           </button>
         </div>
       </div>
@@ -446,14 +444,14 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
       setup(null);
       list(await db.devices());
       tell(
-        'Appareil de secours vérifié. Tu peux maintenant utiliser l’un ou l’autre pour te connecter.',
+        'Backup device verified. You can now sign in with either device.',
       );
     } else if (removing && keep) {
       await db.verifyCode(keep.id, code);
       await db.forget(removing);
       remove('');
       list(await db.devices());
-      tell('Appareil retiré.');
+      tell('Device removed.');
     }
   }
   async function verifySecurity(code: string) {
@@ -470,15 +468,15 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
     }
     setElevated(true);
     onAssurance?.(true);
-    tell('Code validé. Tu peux modifier tes réglages de sécurité.');
+    tell('Code verified. You can now change your security settings.');
   }
   async function forget(all: boolean) {
     if (all) {
-      if (!elevated || !window.confirm('Demander à nouveau le code sur tous les navigateurs ?'))
+      if (!elevated || !window.confirm('Require a code again in all browsers?'))
         return;
       await forgetAllBrowsers();
     } else {
-      if (!elevated && !window.confirm('Oublier ce navigateur et te déconnecter maintenant ?'))
+      if (!elevated && !window.confirm('Forget this browser and sign out now?'))
         return;
       await forgetBrowser();
     }
@@ -487,23 +485,23 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
       void db.logout();
       return;
     }
-    tell(all ? 'Tous les navigateurs ont été oubliés.' : 'Ce navigateur a été oublié.');
+    tell(all ? 'All browsers removed from your trusted list.' : 'This browser is no longer trusted.');
   }
   return (
     <section className="security-devices">
-      <h2>Double authentification</h2>
-      <p>Session limitée à 12 h. Après 30 minutes sans activité, tu devras te reconnecter.</p>
+      <h2>Two-step verification</h2>
+      <p>Sessions last up to 12 hours. After 30 minutes of inactivity, you’ll need to sign in again.</p>
       {elevated === false && devices.length > 0 && (
         <div className="trust-verify" id="verify-security">
           <p>
-            Ce navigateur est reconnu. Confirme ton identité pour modifier ton mot de passe ou gérer
-            les autres appareils.
+            This browser is trusted. Verify your identity to change your password or
+            manage your other devices.
           </p>
           <DevicePicker devices={devices} selected={selected} select={select} busy={busy} />
           <OTP
             busy={busy}
             submit={(code) => run(() => verifySecurity(code))}
-            label="Vérifier mon identité"
+            label="Verify my identity"
           />
         </div>
       )}
@@ -520,7 +518,7 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
                 tell('');
               }}
             >
-              Retirer
+              Remove
             </button>
           )}
         </div>
@@ -528,23 +526,23 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
       {elevated && devices.length === 1 && !pending && (
         <>
           <p>
-            Pour garder l’accès en cas de perte du téléphone, configure l’application
-            d’authentification sur un deuxième appareil.
+            Set up an authenticator app on a second device so you can still sign in
+            if you lose your phone.
           </p>
           <button
             className="basic"
             disabled={busy}
             onClick={() => run(async () => setup(await db.beginSetup(true)))}
           >
-            Ajouter un appareil de secours
+            Add a backup device
           </button>
         </>
       )}
       {pending && <Enrolment setup={pending} />}
       {removing && keep && (
         <p>
-          Pour retirer {devices.find((d) => d.id === removing)?.name}, saisis le code de l’appareil
-          à conserver, {keep.name}.
+          To remove {devices.find((d) => d.id === removing)?.name}, enter the code from
+          the device you’re keeping, {keep.name}.
         </p>
       )}
       {(pending || removing) && (
@@ -552,7 +550,7 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
           <OTP
             busy={busy}
             submit={(c) => run(() => submit(c), wrong)}
-            label={pending ? 'Valider le code' : 'Confirmer le retrait'}
+            label={pending ? 'Verify code' : 'Confirm removal'}
           />
           <button
             className="text-action"
@@ -565,41 +563,40 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
               })
             }
           >
-            Annuler
+            Cancel
           </button>
         </>
       )}
       {!pending && !removing && elevated !== null && (
         <>
-          <h2>Navigateurs de confiance</h2>
+          <h2>Trusted browsers</h2>
           <p>
             {expires > 0
-              ? 'Même après déconnexion, ce navigateur pourra être reconnu jusqu’au ' +
-                new Date(expires).toLocaleDateString('fr-CH', {
+              ? 'Even after you sign out, this browser can stay trusted until ' +
+                new Date(expires).toLocaleDateString('en-US', {
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',
                 }) +
                 '.'
-              : 'Pour mémoriser ce navigateur, coche « Faire confiance à ce navigateur » à ta prochaine connexion.'}
+              : 'To remember this browser, select “Trust this browser for 30 days” the next time you sign in.'}
           </p>
           <div className="trust-actions">
             {expires > 0 && (
               <button className="basic" disabled={busy} onClick={() => run(() => forget(false))}>
-                Oublier ce navigateur
+                Forget this browser
               </button>
             )}
             {elevated && (
               <button className="basic" disabled={busy} onClick={() => run(() => forget(true))}>
-                Oublier tous les navigateurs
+                Forget all browsers
               </button>
             )}
           </div>
           {elevated && (
             <>
               <p>
-                En déconnectant les autres appareils, tu retires aussi ta confiance à leurs
-                navigateurs.
+                Signing out of your other devices also removes their browsers from your trusted list.
               </p>
               <button
                 className="basic"
@@ -607,11 +604,11 @@ export function Devices({ onAssurance }: { onAssurance?: (elevated: boolean) => 
                 onClick={() =>
                   run(async () => {
                     await db.revokeOthers();
-                    tell('Autres sessions déconnectées.');
+                    tell('Signed out of all other sessions.');
                   })
                 }
               >
-                Déconnecter les autres appareils
+                Sign out of other devices
               </button>
             </>
           )}

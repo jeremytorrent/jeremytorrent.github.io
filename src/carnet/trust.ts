@@ -3,7 +3,7 @@ import { browserCall } from './store';
 // A non-extractable Web Crypto key, never a password, MFA secret or persistent user session.
 type Grant = { id: string; key: CryptoKey; expires: number };
 const name = 'jt-bibliotheque-browser-v1';
-const unavailable = 'Le navigateur ne peut pas mémoriser cet accès.';
+const unavailable = 'This browser can’t save your verification.';
 async function stored(write?: Grant | null): Promise<Grant | undefined> {
   if (!globalThis.indexedDB || !window.isSecureContext || !globalThis.crypto?.subtle)
     throw Error(unavailable);

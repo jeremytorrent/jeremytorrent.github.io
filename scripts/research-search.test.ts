@@ -16,7 +16,7 @@ const work = {
 const reply = (items: unknown[]) => Response.json({ message: { items } });
 
 test('Crossref receives only the approved query, with a fixed origin and no credentials', async (t) => {
-  const question = 'Fédérations & gouvernance ? #test + rôle';
+  const question = 'Federations & governance? #test + José';
   const controller = new AbortController();
   const mock = t.mock.method(globalThis, 'fetch', async (input: unknown, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -58,7 +58,7 @@ test('blank and overlong queries never leave the browser', async (t) => {
   assert.deepEqual(await searchCrossref('a'.repeat(500), signal), []);
 });
 
-test('deduplicates DOI, skips unusable records, caps the batch at 30 raw hits and retains source order', async (t) => {
+test('deduplicates DOIs, skips unusable records, caps the batch at 30 raw hits, and retains source order', async (t) => {
   const records = [
     null,
     { DOI: 'https://private.example', title: ['Ignore'] },
@@ -83,8 +83,8 @@ test('propagates failures and cancellation instead of presenting a misleading em
     init?.signal?.throwIfAborted();
     return n++ === 0 ? new Response(null, { status: 429 }) : Response.json({ message: {} });
   });
-  await assert.rejects(searchCrossref('research', controller.signal), /indisponible/);
-  await assert.rejects(searchCrossref('research', controller.signal), /incomplète/);
+  await assert.rejects(searchCrossref('research', controller.signal), /unavailable/);
+  await assert.rejects(searchCrossref('research', controller.signal), /incomplete/);
   controller.abort();
   await assert.rejects(searchCrossref('research', controller.signal), { name: 'AbortError' });
 });

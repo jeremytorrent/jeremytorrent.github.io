@@ -1,3 +1,4 @@
+import { displayTitle } from './types.ts';
 import { Activity, useState, useEffect, useEffectEvent, useRef, useMemo, type SubmitEvent } from 'react';
 import {
   BookOpen,
@@ -46,45 +47,47 @@ import * as db from './store';
 type Viewer = { id: string; email?: string };
 const clean = (text: string) =>
   text
-    .toLocaleLowerCase('fr')
+    .toLocaleLowerCase('en-US')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 const today = () =>
-  new Date().toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
 const hasDoc = (e: Entry) =>
   !!e.files.length ||
   e.links.some(
     (l) =>
-      l.label === 'PDF en accès libre' || /\.pdf(?:[?#]|$)|(?:drive|kdrive)\.infomaniak\./i.test(l.url),
+      l.label === 'Open access PDF' ||
+      l.label === 'PDF en accès libre' ||
+      /\.pdf(?:[?#]|$)|(?:drive|kdrive)\.infomaniak\./i.test(l.url),
   );
 const unique = (xs: string[]) =>
-  Array.from(new Set(xs.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
+  Array.from(new Set(xs.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'en-US'));
 const labelSize = (bytes: number) =>
-  (bytes / 1000000).toLocaleString('fr-CH', { maximumFractionDigits: 1 }) + ' Mo';
+  (bytes / 1000000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' MB';
 const names = [
-  { label: 'Toutes les fiches', icon: BookOpen },
-  { label: 'Favoris', icon: Star },
+  { label: 'All cards', icon: BookOpen },
+  { label: 'Favorites', icon: Star },
   { label: 'Documents', icon: FileText },
-  { label: 'Réviser', icon: GraduationCap },
+  { label: 'Review', icon: GraduationCap },
   { label: 'Archives', icon: Archive },
-  { label: 'Mon espace', icon: Settings2 },
-  { label: 'Mes articles', icon: Files },
-  { label: 'Veille', icon: Inbox },
-  { label: 'Question de recherche', icon: ScanSearch },
-  { label: 'Carte mentale', icon: Network },
+  { label: 'Settings', icon: Settings2 },
+  { label: 'My papers', icon: Files },
+  { label: 'Research alerts', icon: Inbox },
+  { label: 'Research question', icon: ScanSearch },
+  { label: 'Mind map', icon: Network },
 ];
 function editable(item: Entry) {
-  if (!isLegacyQuestion(item.question)) return item;
-  const first = questionsFor(item).find((q) => q.kind !== 'Analyse ChatGPT');
+  if (!isLegacyQuestion(item.question, item.answer)) return item;
+  const first = questionsFor(item).find((q) => q.kind !== 'ChatGPT analysis');
   return { ...item, question: first?.question ?? '', answer: first?.answer ?? '' };
 }
 function exportEntries(items: Entry[]) {
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ version: 1, fiches: items }, null, 2)], { type: 'application/json' }),
+    new Blob([JSON.stringify({ version: 2, cards: items }, null, 2)], { type: 'application/json' }),
   );
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'Bibliotheque-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.download = 'Library-' + new Date().toISOString().slice(0, 10) + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
@@ -96,17 +99,17 @@ function PDF({ url, name, close }: { url: string; name: string; close: () => voi
     return () => URL.revokeObjectURL(url);
   }, [url]);
   return (
-    <dialog className="pdf-modal" aria-label="Document privé" ref={modal} onCancel={close}>
+    <dialog className="pdf-modal" aria-label="Private document" ref={modal} onCancel={close}>
       <div className="pdf-bar">
         <strong>{name}</strong>
         <a href={url} target="_blank" rel="noopener noreferrer">
           <ExternalLink />
-          Ouvrir
+          Open
         </a>
         <a href={url} download={name}>
-          <Download /> Télécharger
+          <Download /> Download
         </a>
-        <button onClick={close} aria-label="Fermer">
+        <button onClick={close} aria-label="Close">
           <X />
         </button>
       </div>
@@ -122,7 +125,7 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    if (f.get('next') !== f.get('confirm')) return setMessage('Les mots de passe ne correspondent pas.');
+    if (f.get('next') !== f.get('confirm')) return setMessage('Passwords do not match.');
     busy(true);
     setMessage('');
     try {
@@ -132,12 +135,10 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
         String(f.get('next')),
       );
       form.reset();
-      setMessage(
-        closed ? 'Mot de passe modifié.' : 'Mot de passe modifié. Vérifie aussi tes autres sessions.',
-      );
+      setMessage(closed ? 'Password changed.' : 'Password changed. Check your other sessions, too.');
     } catch {
       setMessage(
-        'Vérifie le mot de passe actuel et choisis un nouveau mot de passe de 15 caractères minimum, sans dépasser 72 octets.',
+        'Check your current password. Choose a new password with at least 15 characters and no more than 72 bytes.',
       );
     } finally {
       busy(false);
@@ -148,54 +149,53 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
     <div className="account">
       <Devices onAssurance={setElevated} />
       <ReaderSettings elevated={elevated} />
-      <h2>Fichiers privés</h2>
-      <p>{labelSize(used)} sur 1 Go de PDF joints aux fiches, archives comprises.</p>
+      <h2>Private files</h2>
+      <p>{labelSize(used)} of 1 GB used by PDF attachments, including archived cards.</p>
       <progress value={used} max={db.cap} />
       <p>
-        Pour conserver un document dans kDrive, copie son lien privé et ajoute-le aux sources de la
-        fiche. Seuls les PDF déposés ici occupent cet espace.
+        To keep a file in kDrive, add its private link to the sources on your card. Only PDFs uploaded
+        here count toward your storage limit.
       </p>
-      <h2>Copie de la bibliothèque</h2>
+      <h2>Library backup</h2>
       <p>
-        Le fichier JSON contient les textes, les notes et les références. Les PDF joints se téléchargent
-        séparément depuis chaque fiche.
+        The JSON file includes card content, notes, and references. Download attached PDFs separately
+        from each card.
       </p>
       <button className="basic" onClick={() => exportEntries(items)}>
         <Download />
-        Exporter les fiches
+        Export cards
       </button>
-      <h2>Mot de passe</h2>
-      <p>Utilise un mot de passe unique et aléatoire créé par ton gestionnaire de mots de passe.</p>
+      <h2>Password</h2>
+      <p>Use your password manager to create a unique, random password.</p>
       <p>{user.email}</p>
       {!elevated ? (
         <p>
-          <a href="#verify-security">Confirme ton identité avec un code</a> pour modifier ton mot de
-          passe.
+          <a href="#verify-security">Verify your identity with a code</a> to change your password.
         </p>
       ) : (
         <form onSubmit={change}>
           <input hidden readOnly value={user.email} autoComplete="username" />
           <label>
-            Mot de passe actuel
+            Current password
             <input type="password" name="current" required autoComplete="current-password" />
           </label>
           <label>
-            Nouveau mot de passe
+            New password
             <input
               type="password"
               minLength={15}
               name="next"
               required
               autoComplete="new-password"
-              placeholder="15 caractères minimum"
+              placeholder="At least 15 characters"
             />
           </label>
           <label>
-            Confirmer le mot de passe
+            Confirm new password
             <input type="password" name="confirm" autoComplete="new-password" required />
           </label>
           <button disabled={saving} className="solid">
-            Modifier mon mot de passe
+            Change password
           </button>
           <p role="status">{message}</p>
         </form>
@@ -236,7 +236,7 @@ function Desk({ user }: { user: Viewer }) {
   const domainCounts = new Map<string, number>();
   for (const { domain: name } of active)
     if (name) domainCounts.set(name, (domainCounts.get(name) ?? 0) + 1);
-  const domains = [...domainCounts.keys()].sort((a, b) => a.localeCompare(b, 'fr'));
+  const domains = [...domainCounts.keys()].sort((a, b) => a.localeCompare(b, 'en-US'));
   const scope = (groups[mode] || []).filter((x) => !domain || x.domain === domain);
   const chatCount = scope.filter(inChatSelection).length;
   const terms = clean(query).trim().split(/\s+/).filter(Boolean);
@@ -251,6 +251,7 @@ function Desk({ user }: { user: Viewer }) {
               clean(
                 [
                   i.title,
+                  displayTitle(i),
                   i.paper?.venue,
                   i.paper?.next,
                   i.watch?.venue,
@@ -298,12 +299,12 @@ function Desk({ user }: { user: Viewer }) {
     )
     .sort((a, b) =>
       filter === 'recent'
-        ? b.updated - a.updated || a.title.localeCompare(b.title, 'fr')
+        ? b.updated - a.updated || displayTitle(a).localeCompare(displayTitle(b), 'en-US')
         : filter === 'year'
-          ? b.year.localeCompare(a.year, 'fr', { numeric: true })
+          ? b.year.localeCompare(a.year, 'en-US', { numeric: true })
           : filter === 'authors'
-            ? a.authors.localeCompare(b.authors, 'fr')
-            : a.title.localeCompare(b.title, 'fr'),
+            ? a.authors.localeCompare(b.authors, 'en-US')
+            : displayTitle(a).localeCompare(displayTitle(b), 'en-US'),
     );
   useEffect(() => {
     open(false);
@@ -326,7 +327,7 @@ function Desk({ user }: { user: Viewer }) {
     edit({
       ...db.empty(),
       title: label.slice(0, 300).replace(/[\uD800-\uDBFF]$/, ''),
-      kind: 'Bibliographie',
+      kind: 'Bibliography',
       summary: label,
       body,
       related: rows.map((r) => r.id),
@@ -460,8 +461,8 @@ function Desk({ user }: { user: Viewer }) {
   }
   async function remove(item: Entry) {
     if (item.files.length)
-      throw Error('Ouvre la fiche et retire les PDF joints avant de la supprimer définitivement.');
-    if (!confirm('Supprimer définitivement « ' + item.title + ' » et ses notes ?')) return;
+      throw Error('Open the card and remove its attached PDFs before permanently deleting it.');
+    if (!confirm('Permanently delete “' + displayTitle(item) + '” and its notes?')) return;
     await db.erase(item);
     setItems((all) => all.filter((e) => e.id !== item.id));
   }
@@ -482,25 +483,21 @@ function Desk({ user }: { user: Viewer }) {
         </button>
         <button onClick={() => nav(0)}>
           <BookOpen />
-          Bibliothèque
+          Library
         </button>
-        <button
-          className="round"
-          aria-label={mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
-          onClick={newItem}
-        >
+        <button className="round" aria-label={mode === 6 ? 'New paper' : 'New card'} onClick={newItem}>
           <Plus />
         </button>
       </div>
-      {drawer && <button className="veil" aria-label="Fermer le menu" onClick={() => open(false)} />}
+      {drawer && <button className="veil" aria-label="Close menu" onClick={() => open(false)} />}
       <aside className={'sidebar ' + (drawer ? 'opened' : '')}>
         <div className="brand">
           <BookOpen />
           <span>
-            Bibliothèque<small>Jeremy Torrent</small>
+            Library<small>Jeremy Torrent</small>
           </span>
           {drawer && (
-            <button className="round" aria-label="Fermer" onClick={() => open(false)}>
+            <button className="round" aria-label="Close" onClick={() => open(false)}>
               <X />
             </button>
           )}
@@ -512,38 +509,38 @@ function Desk({ user }: { user: Viewer }) {
               <button className={i === mode && !domain ? 'sel' : ''} key={label} onClick={() => nav(i)}>
                 <I />
                 <span>{label}</span>
-                {i < 8 && <small>{i === 3 ? due : groups[i]?.length}</small>}
+                {i < 8 && <small>{(i === 3 ? due : groups[i]?.length)?.toLocaleString('en-US')}</small>}
               </button>
             );
           })}
-          <div className="eyebrow">Domaines</div>
+          <div className="eyebrow">Domains</div>
           {domains.length ? (
             domains.map((d) => (
               <button key={d} className={domain === d ? 'sel' : ''} onClick={() => nav(0, d)}>
                 <Folder />
                 <span>{d}</span>
-                <small>{domainCounts.get(d)}</small>
+                <small>{domainCounts.get(d)?.toLocaleString('en-US')}</small>
               </button>
             ))
           ) : (
-            <p>Laisse le domaine vide pour classer tes fiches automatiquement.</p>
+            <p>Leave the domain blank to let the library categorize your cards.</p>
           )}
         </nav>
         <div className="side-end">
           <button onClick={() => nav(5)}>
             <Settings2 />
-            <span>Mon espace</span>
+            <span>Settings</span>
           </button>
           <button onClick={() => void db.logout()}>
             <LogOut />
-            <span>Déconnexion</span>
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
       <main className="content">
         {notice && (
           <div className="warning" role="alert">
-            {notice} <button onClick={() => void reload()}>Actualiser</button>
+            {notice} <button onClick={() => void reload()}>Refresh</button>
           </div>
         )}
         {picked && (
@@ -573,15 +570,15 @@ function Desk({ user }: { user: Viewer }) {
                   className="round"
                   onClick={() => void reload()}
                   disabled={loading}
-                  aria-label="Actualiser"
-                  title="Actualiser"
+                  aria-label="Refresh"
+                  title="Refresh"
                 >
                   <RefreshCw />
                 </button>
                 {mode !== 7 && !discovering && (
                   <button className="solid" onClick={newItem}>
                     <Plus />
-                    {mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
+                    {mode === 6 ? 'New paper' : 'New card'}
                   </button>
                 )}
               </div>
@@ -590,7 +587,7 @@ function Desk({ user }: { user: Viewer }) {
               <Review items={active} go={go} update={update} />
             </Activity>
             {loading ? (
-              <p role="status">Chargement…</p>
+              <p role="status">Loading…</p>
             ) : discovery ? (
               <>
                 <Activity mode={mode === 8 ? 'visible' : 'hidden'}>
@@ -635,69 +632,69 @@ function Desk({ user }: { user: Viewer }) {
                     <Search />
                     <input
                       type="search"
-                      aria-label="Rechercher"
+                      aria-label="Search"
                       value={query}
-                      placeholder="Titre, mot-clé, auteur, année, DOI…"
+                      placeholder="Title, keyword, author, year, DOI…"
                       onChange={(e) => change({ query: e.target.value }, false)}
                     />
                   </label>
                   <select
-                    aria-label="Type de fiche"
+                    aria-label="Card type"
                     value={kind}
                     onChange={(e) => change({ kind: e.target.value })}
                   >
-                    <option value="">Tous les types</option>
+                    <option value="">All types</option>
                     {unique(scope.map((v) => v.kind)).map((k) => (
                       <option key={k}>{k}</option>
                     ))}
                   </select>
                   <select
-                    aria-label="Trier"
+                    aria-label="Sort by"
                     value={filter}
                     onChange={(e) => change({ filter: e.target.value })}
                   >
-                    <option value="recent">Plus récentes</option>
-                    <option value="alpha">Titre de A à Z</option>
-                    <option value="year">Année</option>
-                    <option value="authors">Auteur</option>
+                    <option value="recent">Recently updated</option>
+                    <option value="alpha">Title A to Z</option>
+                    <option value="year">Year</option>
+                    <option value="authors">Author</option>
                   </select>
                 </div>
                 <div className="quick-row">
                   <select
-                    aria-label="Filtrer les lectures"
+                    aria-label="Filter by reading status"
                     value={reading}
                     onChange={(e) => change({ reading: e.target.value })}
                   >
-                    <option value="">Toutes les lectures</option>
-                    <option value="queue">À lire</option>
-                    <option value="reading">En cours</option>
-                    <option value="read">Lu</option>
-                    {mode !== 4 && <option value="chatgpt">Sélection ChatGPT ({chatCount})</option>}
-                    <option value="analysed">Analyses ChatGPT</option>
-                    <option value="openai">Analyses OpenAI</option>
+                    <option value="">All reading statuses</option>
+                    <option value="queue">To read</option>
+                    <option value="reading">Reading</option>
+                    <option value="read">Read</option>
+                    {mode !== 4 && <option value="chatgpt">ChatGPT selection ({chatCount})</option>}
+                    <option value="analysed">ChatGPT analyses</option>
+                    <option value="openai">OpenAI analyses</option>
                     {(reading.startsWith('study:') || scope.some((x) => x.study)) && (
-                      <optgroup label="Fiches par DOI">
-                        <option value="study:queued">En préparation</option>
-                        <option value="study:ready">Fiches prêtes</option>
-                        <option value="study:limited">À compléter</option>
+                      <optgroup label="DOI imports">
+                        <option value="study:queued">In progress</option>
+                        <option value="study:ready">Ready</option>
+                        <option value="study:limited">Needs more information</option>
                       </optgroup>
                     )}
                   </select>
                   <button className="text-action" onClick={() => showImport('')}>
                     <FileInput />
-                    Importer des DOI<span> ou RIS</span>
+                    Import DOIs<span> or RIS files</span>
                   </button>
                 </div>
                 <div className="count" aria-live="polite">
-                  {results.length} fiche{results.length === 1 ? '' : 's'}
+                  {results.length.toLocaleString('en-US')} card{results.length === 1 ? '' : 's'}
                   {mode === 0 && !reading && pending.length > 0 && !domain && !query && !kind && (
-                    <span> · {pending.length} en préparation</span>
+                    <span> · {pending.length.toLocaleString('en-US')} in progress</span>
                   )}
                 </div>
                 <div className="book-list">
                   {results.map((e) => {
                     const Icon =
-                      e.kind === 'Théorie' ? Layers : e.kind === 'Note' ? NotebookPen : Bookmark;
+                      e.kind === 'Theory' ? Layers : e.kind === 'Note' ? NotebookPen : Bookmark;
                     return (
                       <article key={e.id} className="row">
                         <button className="row-main" onClick={() => go(e.id)}>
@@ -708,7 +705,7 @@ function Desk({ user }: { user: Viewer }) {
                             <span className="eyebrow">
                               {[e.kind, e.domain].filter(Boolean).join('  /  ')}
                             </span>
-                            <strong>{e.title}</strong>
+                            <strong>{displayTitle(e)}</strong>
                             {(e.authors || e.year) && (
                               <span className="by">
                                 {[e.authors, e.year].filter(Boolean).join(' · ')}
@@ -717,15 +714,15 @@ function Desk({ user }: { user: Viewer }) {
                             {e.summary && <span className="summary">{e.summary}</span>}
                             <span className="words">
                               {e.chatAnalysis?.state === 'ready' && (
-                                <span className="reading-label">Analyse ChatGPT</span>
+                                <span className="reading-label">ChatGPT analysis</span>
                               )}
                               {inChatSelection(e) && (
-                                <span className="reading-label">Sélection ChatGPT</span>
+                                <span className="reading-label">ChatGPT selection</span>
                               )}
                               {e.study && <span className="reading-label">{studyLabel(e.study)}</span>}
                               {e.reading && (
                                 <span className="reading-label">
-                                  {{ queue: 'À lire', reading: 'En cours', read: 'Lu' }[e.reading]}
+                                  {{ queue: 'To read', reading: 'Reading', read: 'Read' }[e.reading]}
                                 </span>
                               )}
                               {hasDoc(e) && (
@@ -748,7 +745,7 @@ function Desk({ user }: { user: Viewer }) {
                           <div className="del">
                             <button
                               className="round"
-                              aria-label="Supprimer définitivement"
+                              aria-label="Delete permanently"
                               disabled={busy}
                               onClick={() => void action(() => remove(e))}
                             >
@@ -757,7 +754,7 @@ function Desk({ user }: { user: Viewer }) {
                           </div>
                         ) : (
                           <button
-                            aria-label={e.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                            aria-label={e.favorite ? 'Remove from favorites' : 'Add to favorites'}
                             aria-pressed={e.favorite}
                             className="round fav"
                             disabled={busy}
@@ -773,7 +770,7 @@ function Desk({ user }: { user: Viewer }) {
                 {!results.length && (
                   <section className="empty">
                     <BookOpen />
-                    <h2>{query || kind || reading ? 'Aucun résultat' : 'Aucune fiche ici'}</h2>
+                    <h2>{query || kind || reading ? 'No results' : 'No cards here yet'}</h2>
                     {query || kind || reading ? (
                       <button
                         className="basic"
@@ -781,12 +778,12 @@ function Desk({ user }: { user: Viewer }) {
                           change({ query: '', kind: '', reading: '' });
                         }}
                       >
-                        Effacer les filtres
+                        Clear filters
                       </button>
                     ) : mode === 2 ? (
-                      <p>Ajoute un PDF ou un lien privé kDrive depuis une fiche.</p>
+                      <p>Add a PDF or a private kDrive link to a card.</p>
                     ) : mode === 1 ? (
-                      <p>Touche l’étoile d’une fiche pour la retrouver ici.</p>
+                      <p>Select the star on a card to see it here.</p>
                     ) : null}
                   </section>
                 )}
@@ -824,7 +821,7 @@ export default function Library() {
       .restore()
       .then(setUser)
       .catch(() => {
-        tell('Connexion indisponible. Réessaie dans un instant.');
+        tell('Unable to connect. Try again in a moment.');
         setUser(null);
       });
     const reset = (ev: PageTransitionEvent) => {
@@ -836,7 +833,7 @@ export default function Library() {
       window.removeEventListener('pageshow', reset);
     };
   }, []);
-  if (user === undefined) return <p className="loading">Ouverture…</p>;
+  if (user === undefined) return <p className="loading">Opening library…</p>;
   if (!user)
     return (
       <Gate

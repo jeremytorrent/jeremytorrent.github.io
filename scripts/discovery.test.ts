@@ -36,17 +36,17 @@ test('ranks the problem before generic sports terms in either language', () => {
     article('2', 'Youth athlete selection under uncertainty'),
     article('3', 'Les opportunités de développement dans le monde du travail'),
     article('4', 'Relative age effects in youth soccer selection'),
-    article('5', 'Organisation et culture', { summary: 'La décision est incertaine.' }),
+    article('5', 'Organization and culture', { summary: 'The decision is uncertain.' }),
   ]);
   const matches = index.search(
     'Comment les entraîneurs universitaires attribuent-ils des opportunités de développement sous incertitude aux athlètes ?',
   );
   assert.equal(matches[0]?.item.id, '1');
-  assert.ok(matches[0]?.reasons.includes('Opportunités de développement'));
+  assert.ok(matches[0]?.reasons.includes('Development opportunities'));
   assert.ok(!matches.some((m) => m.item.id === '0'));
   assert.equal(
-    index.search('Comment l’âge relatif influence-t-il la sélection des jeunes footballeurs ?')[0]?.item
-      .id,
+    index.search('Comment l’âge relatif influence-t-il la sélection des jeunes footballeurs ?')[0]
+      ?.item.id,
     '4',
   );
   assert.equal(index.search('RAE')[0]?.item.id, '4');
@@ -90,7 +90,11 @@ test('combines title, keywords, source excerpts and verified metadata without in
 
 test('matches author names, publication years and DOI across duplicate references', () => {
   const links = [{ url: 'https://doi.org/10.1234/EXAMPLE', label: 'DOI' }];
-  const entry = article('1', 'A hot stove', { authors: 'Denrell, J. · March, J.', year: '2001', links });
+  const entry = article('1', 'A hot stove', {
+    authors: 'Denrell, J. · March, J.',
+    year: '2001',
+    links,
+  });
   const index = buildDiscovery([
     entry,
     { ...entry, id: '2' },
@@ -104,7 +108,7 @@ test('matches author names, publication years and DOI across duplicate reference
     index.search('10.1234/example').map((m) => m.item.id),
     ['1'],
   );
-  assert.deepEqual(index.search('https://doi.org/10.1234/example')[0]?.reasons, ['DOI exact']);
+  assert.deepEqual(index.search('https://doi.org/10.1234/example')[0]?.reasons, ['Exact DOI']);
   assert.equal(index.search('2001').length, 2);
   assert.equal(index.search('2001', 1).length, 1);
   assert.equal(index.search('2001', 0).length, 0);
@@ -127,8 +131,8 @@ test('prioritizes manual links in both directions and distinguishes similarity f
     ['4', '2'],
   );
   assert.equal(index.neighbors('1', 1)[0]?.manual, true);
-  assert.ok(index.neighbors('1')[1]?.reasons.includes('Âge relatif'));
-  assert.deepEqual(index.neighbors('4')[0]?.reasons, ['Lien manuel']);
+  assert.ok(index.neighbors('1')[1]?.reasons.includes('Relative age'));
+  assert.deepEqual(index.neighbors('4')[0]?.reasons, ['Manual link']);
   assert.equal(index.neighbors('4')[0]?.item.id, '1');
   assert.deepEqual(index.neighbors('absent'), []);
 });
@@ -150,16 +154,50 @@ test('default and explicit limits hold for a large library and user edits are re
 test('a saved bibliography stays on the map without ranking as evidence for its own question', () => {
   const index = buildDiscovery([
     article('source', 'Allocation of playing time'),
-    article('list', 'Comment le temps de jeu est-il attribué ?', {
-      kind: 'Bibliographie',
+    article('list', 'How is playing time allocated?', {
+      kind: 'Bibliography',
       related: ['source'],
     }),
-    article('note', 'Le temps de jeu', { kind: 'Note' }),
+    article('note', 'Playing time', { kind: 'Note' }),
   ]);
   assert.deepEqual(
-    index.search('Comment le temps de jeu est-il attribué ?').map((m) => m.item.id),
+    index.search('How is playing time allocated?').map((m) => m.item.id),
     ['source'],
   );
   assert.equal(index.neighbors('source')[0]?.item.id, 'list');
   assert.equal(index.neighbors('source')[0]?.manual, true);
+});
+
+test('shows English labels for both English and French sources and queries', () => {
+  const index = buildDiscovery([
+    article('a', 'An overview', {
+      domain: 'Psychology',
+      tags: ['Research reading'],
+      authors: 'Rivera, T.',
+      body: '## Full abstract\nLa santé mentale chez les jeunes.\n\n## Original reference\nJournal of Psychology',
+    }),
+    article('b', 'A second overview', {
+      domain: 'Unclassified',
+      body: '## Original excerpt\nAthlete selection in team sports\n\n## Methods mentioned\n**Thematic analysis**\n\nA generic caveat about basketball.\n\n## Hypothetical example\nCarbon emissions',
+    }),
+    article('c', 'A third overview', {
+      body: '## Selected passage\nOriginal excerpt\nPlayers used the transfer portal.\n\n## A follow-up research question\nCarbon emissions',
+    }),
+    article('d', 'A fourth overview', {
+      body: '## Notice d’origine\nJournal of Equity\n\n## Méthodes mentionnées\n**Méta-analyse**\n\nA generic caveat about basketball.',
+    }),
+  ]);
+  assert.ok(index.search('mental health')[0]?.reasons.includes('Mental health'));
+  assert.ok(index.search('santé mentale')[0]?.reasons.includes('Mental health'));
+  assert.ok(index.search('sélection des athlètes')[0]?.reasons.includes('Athlete selection'));
+  assert.ok(index.search('analyse thématique')[0]?.reasons.includes('Thematic analysis'));
+  assert.ok(index.search('meta-analysis')[0]?.reasons.includes('Meta-analysis'));
+  assert.ok(index.search('Psychology')[0]?.reasons.includes('Same domain'));
+  assert.ok(index.search('Rivera')[0]?.reasons.includes('Author · Rivera'));
+  assert.equal(index.search('equity')[0]?.item.id, 'd');
+  assert.equal(index.search('transfer portal')[0]?.item.id, 'c');
+  assert.deepEqual(index.search('Unclassified'), []);
+  assert.deepEqual(index.search('Please find relevant papers in my library'), []);
+  assert.deepEqual(index.search('basketball'), []);
+  assert.deepEqual(index.search('carbon emissions'), []);
 });
