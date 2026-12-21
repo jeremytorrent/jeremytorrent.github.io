@@ -143,11 +143,7 @@ function StudyPanel({
         })
       : '';
   const basis =
-    study?.basis === 'full'
-      ? 'Texte intégral'
-      : study?.basis === 'abstract'
-        ? 'Résumé uniquement'
-        : '';
+    study?.basis === 'full' ? 'Texte intégral' : study?.basis === 'abstract' ? 'Résumé uniquement' : '';
   return (
     <div className={'rd-study' + (ready ? ' done' : '')}>
       <div role="status">
@@ -156,35 +152,33 @@ function StudyPanel({
           {ready
             ? ['Fiche détaillée', basis, date].filter(Boolean).join(' · ')
             : queued
-              ? 'Fiche détaillée en attente'
+              ? 'Fiche détaillée en préparation'
               : limited
-                ? 'Sources insuffisantes'
+                ? 'Analyse indisponible'
                 : 'Fiche de lecture en français'}
         </div>
         {changed && (
           <p className="rd-study-change">
-            Le DOI de cette fiche a changé.{' '}
-            {ready ? 'Cette analyse concerne' : 'La demande concerne'} l’ancien DOI {study.doi}.
+            Le DOI de cette fiche a changé. {ready ? 'Cette analyse concerne' : 'La demande concerne'}{' '}
+            l’ancien DOI {study.doi}.
           </p>
         )}
         {limited && (
-          <p>
-            {study.reason || 'Aucun résumé ni texte suffisamment détaillé n’a pu être vérifié.'}
-          </p>
+          <p>{study.reason || 'Aucun résumé ni texte suffisamment détaillé n’a pu être vérifié.'}</p>
         )}
         {queued
           ? !changed && (
               <p>
-                ChatGPT vérifie les demandes chaque heure et traite les DOI par lots. Tu peux fermer
+                La fiche s’affichera ici dès qu’elle sera prête. Tu peux déjà écrire tes notes ou fermer
                 cette page.
               </p>
             )
           : !ready &&
             canRequest && (
               <p>
-                ChatGPT prépare la fiche à partir du texte accessible ou du résumé. Les demandes
-                sont traitées par lots chaque heure. Seul le DOI {doi} sert à la recherche. Tes
-                notes et tes PDF restent privés.
+                La préparation démarre dès que tu valides. L’IA hébergée par OVHcloud utilise seulement
+                les données publiques liées au DOI {doi}, dont le résumé ou le texte accessible. Le
+                niveau de détail dépend de ces sources. Tes notes et tes PDF restent privés.
               </p>
             )}
       </div>
@@ -275,8 +269,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
   // On cards already edited by their owner, the analysis stays separate from the original text.
   const extra = item.study?.state === 'ready' ? item.study : undefined;
   const extraLinks = (extra?.links ?? []).filter(
-    (link) =>
-      sourceUrl(link.url)?.protocol === 'https:' && !item.links.some((l) => l.url === link.url),
+    (link) => sourceUrl(link.url)?.protocol === 'https:' && !item.links.some((l) => l.url === link.url),
   );
   const links = [...item.links, ...extraLinks];
   const tags = [...new Set([...item.tags, ...(extra?.tags ?? [])])];
@@ -308,12 +301,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
           >
             <Star fill={item.favorite ? 'currentColor' : 'none'} />
           </button>
-          <button
-            type="button"
-            title="Imprimer"
-            aria-label="Imprimer"
-            onClick={() => window.print()}
-          >
+          <button type="button" title="Imprimer" aria-label="Imprimer" onClick={() => window.print()}>
             <Printer />
           </button>
           <button
@@ -361,12 +349,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
             <option value="reading">En cours</option>
             <option value="read">Lu</option>
           </select>
-          <button
-            type="button"
-            className="rd-write"
-            disabled={busy}
-            onClick={() => setWriting(true)}
-          >
+          <button type="button" className="rd-write" disabled={busy} onClick={() => setWriting(true)}>
             <NotebookPen />
             Écrire
           </button>
@@ -528,9 +511,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
           {updated && <small className="rd-date">Mise à jour le {updated}</small>}
         </aside>
       </div>
-      {writing && (
-        <Notebook key={item.id} item={item} update={update} close={() => setWriting(false)} />
-      )}
+      {writing && <Notebook key={item.id} item={item} update={update} close={() => setWriting(false)} />}
     </article>
   );
 }

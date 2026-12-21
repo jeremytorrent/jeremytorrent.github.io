@@ -7,6 +7,9 @@ import {
   duplicateIndex,
   fromRIS,
   lookupDOI,
+  lookupBatch,
+  batchSize,
+  maxRefs,
   extractDOIs,
   maxDois,
 } from '../src/carnet/references.ts';
@@ -150,4 +153,98 @@ test('Autosave may merge a note after an asynchronous delivery, never over a com
   assert.equal(mergeNote(base, next, { ...fresh, notes: 'edited elsewhere' }), undefined);
   assert.equal(mergeNote(base, { ...next, body: 'manual' }, fresh), undefined);
   assert.equal(mergeNote(base, next, { ...fresh, archived: true }), undefined);
+});
+
+test('Accept 2000 unique pasted DOIs and 2000 RIS entries, reject a 2001st', () => {
+  assert.equal(maxDois, 2000);
+  assert.equal(maxRefs, 2000);
+  const ids = Array.from({ length: 2000 }, (_, i) => '10.1234/entry-' + i);
+  const input = ids.join('\n') + '\nDOI: 10.1234/ENTRY-45\nhttps://doi.org/10.1234/entry-1999';
+  assert.deepEqual(extractDOIs(input), { ids, repeated: 2, ignored: 0 });
+  assert.throws(() => doiInput(input + '\n10.1234/entry-2000'), /2000 DOI/);
+  const ris = ids.map((id) => 'TY  - JOUR\nTI  - Paper ' + id + '\nDO  - ' + id + '\nER  -\n').join('');
+  const { results } = fromRIS(ris);
+  assert.equal(results.length, 2000);
+  assert.equal(results.at(-1)?.links[0]?.label, ids[1999]);
+  assert.throws(() => fromRIS(ris + 'TY  - JOUR\nTI  - Another paper\nER  -\n'), /2000 références/);
+});
+
+test('Batch lookup sends canonical DOIs only and matches only verified works, irrespective of order', async (t) => {
+  const signal = new AbortController().signal;
+  const network = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    const queried = new URL(url);
+    assert.equal(queried.origin + queried.pathname, 'https://api.crossref.org/works');
+    assert.equal(
+      queried.searchParams.get('filter'),
+      'doi:10.1000/abc,doi:10.1000/def,doi:10.1000/ghi,doi:10.1000/jkl',
+    );
+    assert.equal(queried.searchParams.get('rows'), '4');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.signal, signal);
+    return Response.json({
+      message: {
+        items: [
+          { DOI: '10.1000/def', title: ['Second'] },
+          { DOI: '10.1000/private', title: ['Unexpected'] },
+          { DOI: '10.1000/ghi', title: ['<i></i>'] },
+          { DOI: '10.1000/ABC', title: ['First'], abstract: '<p>Abstract</p>' },
+          { DOI: '10.1000/abc', title: ['Duplicate'] },
+          { DOI: null, title: ['Invalid'] },
+        ],
+      },
+    });
+  });
+  const ids = [
+    '10.1000/abc',
+    '10.5281/zenodo.2001',
+    '10.1000/def',
+    '10.1000/abc',
+    '10.1000/ghi',
+    '10.1000/jkl',
+    '10.1000/id?private',
+    'my unpublished name',
+  ];
+  const result = await lookupBatch(ids, signal);
+  assert.equal(result.size, 2);
+  assert.equal(result.get('10.1000/abc')?.summary, 'Abstract');
+  assert.equal(result.get('10.1000/def')?.title, 'Second');
+  assert.equal((await lookupBatch(['10.5281/zenodo.2001'], signal)).size, 0);
+  assert.equal(network.mock.callCount(), 1);
+});
+
+test('Batch requests stay short and preserve retry behavior on errors and aborts', async (t) => {
+  const ids = Array.from({ length: batchSize }, (_, i) => '10.9999/' + i + 'a'.repeat(210));
+  const controller = new AbortController();
+  let status = 414;
+  const network = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.ok(url.length <= 2000);
+    assert.ok(Number(new URL(url).searchParams.get('rows')) < batchSize);
+    return new Response(null, { status });
+  });
+  assert.equal((await lookupBatch(ids, controller.signal)).size, 0);
+  status = 429;
+  await assert.rejects(lookupBatch(ids, controller.signal), /429/);
+  await assert.rejects(lookupBatch([...ids, '10.9999/extra'], controller.signal), /trop grand/);
+  controller.abort();
+  await assert.rejects(lookupBatch(ids, controller.signal), { name: 'AbortError' });
+  assert.equal(network.mock.callCount(), 2);
+});
+
+test('Resolve 2000 typical DOIs in 80 bounded Crossref requests', async (t) => {
+  const ids = Array.from({ length: 2000 }, (_, i) => '10.9999/article.' + i);
+  const network = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const params = new URL(url).searchParams;
+    const filters = params.get('filter')!.split(',');
+    assert.equal(filters.length, 25);
+    return Response.json({ message: { items: filters.map((v) => ({ DOI: v.slice(4), title: [v] })) } });
+  });
+  const resolved: string[] = [];
+  for (let i = 0; i < ids.length; i += batchSize) {
+    const response = await lookupBatch(ids.slice(i, i + batchSize), new AbortController().signal);
+    resolved.push(...response.keys());
+  }
+  assert.deepEqual(resolved, ids);
+  assert.equal(network.mock.callCount(), 80);
 });

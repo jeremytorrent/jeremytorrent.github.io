@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, type SubmitEvent } from 'react';
+import { useState, useEffect, useEffectEvent, useRef, useMemo, type SubmitEvent } from 'react';
 import {
   BookOpen,
   Search,
@@ -218,48 +218,51 @@ function Desk({ user }: { user: Viewer }) {
   const picked = items.find((x) => x.id === selected);
   const domains = unique(active.map((v) => v.domain));
   const scope = (groups[mode] || []).filter((x) => !domain || x.domain === domain);
-  const terms = clean(query).trim().split(/\s+/);
+  const terms = clean(query).trim().split(/\s+/).filter(Boolean);
+  const searching = !importing && terms.length > 0;
   const index = useMemo(
     () =>
-      new Map(
-        items.map((i) => [
-          i.id,
-          clean(
-            [
-              i.title,
-              i.paper?.venue,
-              i.paper?.next,
-              i.watch?.venue,
-              i.watch?.reason,
-              i.paper?.deadline,
-              i.authors,
-              i.year,
-              i.kind,
-              i.summary,
-              i.body,
-              i.study?.summary,
-              i.study?.body,
-              i.study?.question,
-              i.study?.answer,
-              ...(i.study?.tags || []),
-              i.domain,
-              i.notes,
-              i.question,
-              i.answer,
-              ...i.tags,
-              ...i.links.map((l) => l.label + ' ' + l.url),
-              ...i.files.map((f) => f.name),
-            ].join(' '),
+      !searching
+        ? new Map<string, string>()
+        : new Map(
+            items.map((i) => [
+              i.id,
+              clean(
+                [
+                  i.title,
+                  i.paper?.venue,
+                  i.paper?.next,
+                  i.watch?.venue,
+                  i.watch?.reason,
+                  i.paper?.deadline,
+                  i.authors,
+                  i.year,
+                  i.kind,
+                  i.summary,
+                  i.body,
+                  i.study?.summary,
+                  i.study?.body,
+                  i.study?.question,
+                  i.study?.answer,
+                  ...(i.study?.tags || []),
+                  i.domain,
+                  i.notes,
+                  i.question,
+                  i.answer,
+                  ...i.tags,
+                  ...i.links.map((l) => l.label + ' ' + l.url),
+                  ...i.files.map((f) => f.name),
+                ].join(' '),
+              ),
+            ]),
           ),
-        ]),
-      ),
-    [items],
+    [items, searching],
   );
-  const results = scope
+  const results = (importing ? [] : scope)
     .filter(
       (x) =>
         (!kind || x.kind === kind) &&
-        (!reading || x.reading === reading) &&
+        (!reading || x.reading === reading || (x.study && 'study:' + x.study.state === reading)) &&
         terms.every((t) => index.get(x.id)?.includes(t)),
     )
     .sort((a, b) =>
@@ -308,19 +311,41 @@ function Desk({ user }: { user: Viewer }) {
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, []);
+  const pending = useMemo(
+    () => items.filter((e) => !e.archived && !e.watch && !e.paper && e.study?.state === 'queued'),
+    [items],
+  );
+  const getPending = useEffectEvent(() => pending);
+  const follow = !draft && !loading && pending.length > 0;
   useEffect(() => {
-    if (draft || importing || loading) return;
-    const pending = items.filter((e) => !e.archived && e.study?.state === 'queued');
-    if (!pending.length) return;
-    const after = Math.min(...pending.map((e) => e.updated));
-    let disposed = false,
-      loadingResults = false;
-    const check = async () => {
-      if (disposed || loadingResults || document.visibilityState !== 'visible') return;
+    if (!follow) return;
+    const controller = new AbortController();
+    let timer: number | undefined,
+      loadingResults = false,
+      cursor = 0,
+      started = Date.now(),
+      failures = 0;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (controller.signal.aborted || document.visibilityState !== 'visible') return;
+      const elapsed = Date.now() - started;
+      const delay = elapsed < 120000 ? 3000 : elapsed < 600000 ? 10000 : 30000;
+      timer = window.setTimeout(check, failures ? Math.min(60000, delay * 2 ** failures) : delay);
+    };
+    async function check() {
+      window.clearTimeout(timer);
+      if (controller.signal.aborted || loadingResults || document.visibilityState !== 'visible') return;
+      const waiting = getPending();
+      if (!waiting.length) return;
       loadingResults = true;
       try {
-        const rows = await db.recentStudies(after);
-        if (disposed || !rows.length) return;
+        const after = Math.min(...waiting.map((e) => e.updated));
+        const rows = await db.recentStudies(Math.max(after, cursor), controller.signal);
+        failures = 0;
+        if (controller.signal.aborted || !rows.length) return;
+        // Keep a short overlap for concurrent commits without downloading every completed card
+        // repeatedly while a long import is still running.
+        cursor = Math.max(cursor, ...rows.map((r) => r.updated - 2000));
         const fresh = new Map(rows.map((r) => [r.id, r]));
         setItems((existing) => {
           let changed = false;
@@ -333,19 +358,26 @@ function Desk({ user }: { user: Viewer }) {
           return changed ? next : existing;
         });
       } catch {
-        // Leave pending cards in place if offline and try again on the next tick.
+        failures = Math.min(5, failures + 1);
       } finally {
         loadingResults = false;
+        schedule();
       }
-    };
-    const timer = window.setInterval(check, 90000);
-    document.addEventListener('visibilitychange', check);
+    }
+    function resume() {
+      started = Date.now();
+      void check();
+    }
+    schedule();
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
     return () => {
-      disposed = true;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', check);
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
     };
-  }, [items, draft, importing, loading]);
+  }, [follow]);
   function put(item: Entry) {
     setItems((all) => [item, ...all.filter((x) => x.id !== item.id)]);
   }
@@ -554,6 +586,13 @@ function Desk({ user }: { user: Viewer }) {
                     <option value="queue">À lire</option>
                     <option value="reading">En cours</option>
                     <option value="read">Lu</option>
+                    {(reading.startsWith('study:') || scope.some((x) => x.study)) && (
+                      <optgroup label="Fiches par DOI">
+                        <option value="study:queued">En préparation</option>
+                        <option value="study:ready">Fiches prêtes</option>
+                        <option value="study:limited">À compléter</option>
+                      </optgroup>
+                    )}
                   </select>
                   <button className="text-action" onClick={() => showImport(true)}>
                     <FileInput />
@@ -562,6 +601,9 @@ function Desk({ user }: { user: Viewer }) {
                 </div>
                 <div className="count" aria-live="polite">
                   {results.length} fiche{results.length === 1 ? '' : 's'}
+                  {mode === 0 && !reading && pending.length > 0 && !domain && !query && !kind && (
+                    <span> · {pending.length} en préparation</span>
+                  )}
                 </div>
                 <div className="book-list">
                   {results.map((e) => {
@@ -589,9 +631,9 @@ function Desk({ user }: { user: Viewer }) {
                                 <span className="reading-label">
                                   {
                                     {
-                                      queued: 'Fiche en attente',
+                                      queued: 'En préparation',
                                       ready: 'Fiche détaillée',
-                                      limited: 'Sources insuffisantes',
+                                      limited: 'Analyse indisponible',
                                     }[e.study.state]
                                   }
                                 </span>
@@ -643,7 +685,7 @@ function Desk({ user }: { user: Viewer }) {
                     );
                   })}
                 </div>
-                {!results.length && (
+                {!importing && !results.length && (
                   <section className="empty">
                     <BookOpen />
                     <h2>{query || kind || reading ? 'Aucun résultat' : 'Aucune fiche ici'}</h2>
@@ -681,8 +723,9 @@ function Desk({ user }: { user: Viewer }) {
             showImport(false);
             go(id);
           }}
-          save={async (e, files) => {
-            put(await db.upload(e, files, user.id, items));
+          saveBatch={async (entries) => {
+            const inserted = await db.insertReferences(entries);
+            setItems((all) => [...inserted, ...all]);
           }}
         />
       )}

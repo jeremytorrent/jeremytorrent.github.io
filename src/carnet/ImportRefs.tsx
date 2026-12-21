@@ -3,6 +3,8 @@ import { BookOpen, Check, ClipboardPaste, FileUp, X } from 'lucide-react';
 import { empty } from './store';
 import type { Entry } from './types';
 import {
+  batchSize,
+  lookupBatch,
   doiKey,
   extractDOIs,
   duplicateIndex,
@@ -16,14 +18,14 @@ import './imports.css';
 
 type Props = {
   items: Entry[];
-  save: (item: Entry, files: File[]) => Promise<void>;
+  saveBatch: (entries: Entry[]) => Promise<void>;
   close: () => void;
   openEntry: (id: string) => void;
 };
 type Row = { entry: Entry; existing?: boolean };
 const num = (n: number, one: string, plural = one + 's') => n + ' ' + (n === 1 ? one : plural);
 
-export default function ImportRefs({ items, save, close, openEntry }: Props) {
+export default function ImportRefs({ items, saveBatch, close, openEntry }: Props) {
   const modal = useRef<HTMLDialogElement>(null),
     picker = useRef<HTMLInputElement>(null),
     doiText = useRef<HTMLTextAreaElement>(null);
@@ -33,7 +35,6 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
     [ris, setRis] = useState('');
   const [domain, setDomain] = useState('');
   const [detailed, setDetailed] = useState(true);
-  const [queued, setQueued] = useState(0);
   const [rows, setRows] = useState<Row[]>([]),
     [selected, setSelected] = useState(new Set<string>()),
     [saved, setSaved] = useState(new Set<string>());
@@ -44,6 +45,12 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
     [stopping, setStopping] = useState(false);
   const busy = !!progress;
   const index = useMemo(() => duplicateIndex(items), [items]);
+  // A preview can stay open while the server completes the reading cards.
+  const live = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const studies = [...saved].map((id) => live.get(id)?.study?.state);
+  const queued = studies.filter((s) => s === 'queued').length;
+  const ready = studies.filter((s) => s === 'ready').length;
+  const limited = studies.filter((s) => s === 'limited').length;
   const available = rows.filter((r) => !r.existing && !saved.has(r.entry.id));
   const source = mode === 'doi' ? dois : ris;
   const [missing, setMissing] = useState<string[]>([]);
@@ -62,7 +69,6 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
     setFraction(0);
     setRows([]);
     setSaved(new Set());
-    setQueued(0);
     setSelected(new Set());
     setInfo('');
     setError('');
@@ -172,53 +178,86 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
           if (parsed.ignored)
             notes.push(num(parsed.ignored, 'DOI invalide écarté', 'DOI invalides écartés') + '.');
         }
-        let requested = false,
-          networkFailures = 0;
-        for (let i = 0; i < ids.length; i++) {
-          const id = ids[i];
-          if (job.signal.aborted) {
-            failed.push(...ids.slice(i));
-            break;
+        const pending = ids.filter((id) => !index.dois.has(id));
+        const grouped = pending.filter((id) => !id.startsWith('10.5281/zenodo.'));
+        const found = new Map<string, Entry>();
+        let networkFailures = 0,
+          nextRequest = 0,
+          nextBatch = 0;
+        async function request<T>(batch: boolean, lookup: (signal: AbortSignal) => Promise<T>) {
+          // Keep only one request active and leave a full second between Crossref list queries.
+          const delay = Math.max(nextRequest, batch ? nextBatch : 0) - Date.now();
+          if (delay > 0 && !job.signal.aborted) {
+            await new Promise<void>((resolve) => {
+              const wake = () => {
+                clearTimeout(timer);
+                job.signal.removeEventListener('abort', wake);
+                resolve();
+              };
+              const timer = setTimeout(wake, delay);
+              job.signal.addEventListener('abort', wake);
+            });
           }
-          setFraction(i / ids.length);
-          setProgress('Recherche de la référence ' + (i + 1) + ' sur ' + ids.length + '…');
-          const previous = index.dois.get(id);
-          if (previous) {
-            add(previous);
-            continue;
-          }
-          // At most one lookup at a time; keep inside both registries’ public limits.
-          if (requested) await new Promise<void>((resolve) => setTimeout(resolve, 650));
-          if (job.signal.aborted) {
-            failed.push(...ids.slice(i));
-            break;
-          }
-          requested = true;
+          job.signal.throwIfAborted();
           const call = new AbortController(),
             stop = () => call.abort();
           job.signal.addEventListener('abort', stop);
           const timer = setTimeout(stop, 15000);
+          nextRequest = Date.now() + 650;
+          if (batch) nextBatch = Date.now() + 1050;
           try {
-            const ref = await lookupDOI(id, call.signal);
-            add({ ...empty(), ...ref });
+            const result = await lookup(call.signal);
             networkFailures = 0;
+            return result;
           } catch (e) {
             const reason = e instanceof Error ? e.message : '';
             networkFailures = reason === '404' ? 0 : networkFailures + 1;
-            if (job.signal.aborted || ['403', '429', '503'].includes(reason) || networkFailures >= 3) {
-              failed.push(...ids.slice(i));
-              notes.push(
-                job.signal.aborted
-                  ? 'Recherche interrompue.'
-                  : 'Service temporairement indisponible. Réessaie plus tard.',
-              );
-              break;
-            }
-            failed.push(id);
+            if (job.signal.aborted || ['403', '429', '503'].includes(reason) || networkFailures >= 3)
+              throw e;
           } finally {
             clearTimeout(timer);
             job.signal.removeEventListener('abort', stop);
           }
+        }
+        try {
+          if (grouped.length > 5) {
+            for (let start = 0; start < grouped.length; start += batchSize) {
+              const batch = grouped.slice(start, start + batchSize);
+              setFraction((ids.length - pending.length + found.size) / ids.length);
+              setProgress(
+                'Recherche groupée · ' +
+                  (start + 1) +
+                  ' à ' +
+                  (start + batch.length) +
+                  ' sur ' +
+                  grouped.length +
+                  '…',
+              );
+              const matches = await request(true, (signal) => lookupBatch(batch, signal));
+              if (matches) for (const [id, ref] of matches) found.set(id, { ...empty(), ...ref });
+            }
+          }
+          // This includes DataCite, long identifiers and incomplete Crossref responses.
+          const remaining = pending.filter((id) => !found.has(id));
+          for (let i = 0; i < remaining.length; i++) {
+            const id = remaining[i];
+            setFraction((ids.length - remaining.length + i) / ids.length);
+            setProgress('Recherche individuelle · ' + (i + 1) + ' sur ' + remaining.length + '…');
+            const ref = await request(false, (signal) => lookupDOI(id, signal));
+            if (ref) found.set(id, { ...empty(), ...ref });
+          }
+        } catch {
+          notes.push(
+            job.signal.aborted
+              ? 'Recherche interrompue.'
+              : 'Service temporairement indisponible. Réessaie plus tard.',
+          );
+        }
+        // Keep both successful and unprocessed items in paste order, even after cancellation.
+        for (const id of ids) {
+          const entry = index.dois.get(id) ?? found.get(id);
+          if (entry) add(entry);
+          else failed.push(id);
         }
       }
       if (task.current !== job) return;
@@ -241,27 +280,50 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
     setSaving(true);
     setError('');
     try {
-      for (let i = 0; i < chosen.length; i++) {
-        if (job.signal.aborted) break;
-        const entry = chosen[i].entry;
-        const doi = mode === 'doi' && detailed ? doiKey(entry.links[0]?.url ?? '') : '';
+      const encoder = new TextEncoder();
+      for (let i = 0; i < chosen.length && !job.signal.aborted;) {
+        const batch: Entry[] = [];
+        let bytes = 0;
+        while (i + batch.length < chosen.length && batch.length < 50) {
+          const entry = chosen[i + batch.length].entry;
+          const doi = mode === 'doi' && detailed ? doiKey(entry.links[0]?.url ?? '') : '';
+          const record = { ...entry, domain: domain.trim() };
+          if (doi)
+            record.study = {
+              state: 'queued',
+              doi,
+              ticket: crypto.randomUUID(),
+              original: { summary: entry.summary, body: entry.body },
+            };
+          const size = encoder.encode(JSON.stringify(record)).length + 16;
+          if (batch.length && bytes + size > 512 * 1024) break;
+          bytes += size;
+          batch.push(record);
+        }
         setFraction(i / chosen.length);
-        setProgress('Enregistrement de la fiche ' + (i + 1) + ' sur ' + chosen.length + '…');
-        const record = { ...entry, domain: domain.trim() };
-        if (doi)
-          record.study = {
-            state: 'queued',
-            doi,
-            ticket: crypto.randomUUID(),
-            original: { summary: entry.summary, body: entry.body },
-          };
-        await save(record, []);
-        if (!task.current) return;
-        if (doi) setQueued((count) => count + 1);
-        setSaved((prev) => new Set(prev).add(entry.id));
+        setProgress(
+          batch.length === 1
+            ? 'Enregistrement de la fiche ' + (i + 1) + ' sur ' + chosen.length + '…'
+            : 'Enregistrement des fiches ' +
+                (i + 1) +
+                ' à ' +
+                (i + batch.length) +
+                ' sur ' +
+                chosen.length +
+                '…',
+        );
+        // Let an in-flight transaction finish. Stop only between confirmed batches.
+        await saveBatch(batch);
+        if (task.current !== job) return;
+        i += batch.length;
+        setSaved((prev) => {
+          const next = new Set(prev);
+          for (const e of batch) next.add(e.id);
+          return next;
+        });
         setSelected((prev) => {
           const next = new Set(prev);
-          next.delete(entry.id);
+          for (const e of batch) next.delete(e.id);
           return next;
         });
       }
@@ -453,9 +515,12 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                 />
                 <label htmlFor="imp-details">Créer des fiches détaillées en français</label>
                 <small id="imp-study-info">
-                  ChatGPT traite les nouveaux DOI par petits lots, chaque heure. Seuls les DOI lui sont
-                  transmis. Tes notes et tes PDF restent privés. Le niveau de détail dépend des sources
-                  accessibles.
+                  La préparation commence dès l’import. Pour plusieurs DOI, les fiches se créent
+                  successivement.{' '}
+                  {selected.size >= 20 &&
+                    'Un gros lot peut prendre plusieurs heures. Tu peux quitter la page après la confirmation de l’enregistrement.'}{' '}
+                  L’IA hébergée par OVHcloud utilise uniquement les données publiques de la référence, le
+                  résumé ou le texte accessible. Tes notes et tes PDF restent privés.
                 </small>
               </div>
             )}
@@ -494,64 +559,94 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                   {selected.size === available.length ? 'Tout désélectionner' : 'Tout sélectionner'}
                 </button>
               </div>
-            ) : (
-              <p role="status" className="imp-ready">
-                {saved.size
-                  ? 'Les fiches sont dans ta bibliothèque.'
-                  : 'Ces références sont déjà dans ta bibliothèque.'}
-              </p>
-            )}
-            {!busy && queued > 0 && (
-              <p role="status" className="imp-ready">
-                {num(queued, 'fiche détaillée en attente', 'fiches détaillées en attente')}. Tu peux
-                fermer cette fenêtre.
-              </p>
-            )}
-            {rows.map(({ entry: e, existing }) => {
-              const added = saved.has(e.id);
-              const meta = [e.authors, e.year].filter(Boolean).join(' · ');
-              return (
-                <div key={e.id} className="imp-row">
-                  <label>
-                    {added || existing ? (
-                      <Check aria-hidden="true" />
-                    ) : (
-                      <input
-                        type="checkbox"
-                        checked={selected.has(e.id)}
-                        onChange={() => toggle(e.id)}
-                        disabled={busy}
-                      />
-                    )}
-                    <span>
-                      {e.title}
-                      {meta && <small>{meta}</small>}
-                      {e.links[0] && <small>{e.links[0].label}</small>}
-                      {(existing || added) && (
-                        <b>
-                          {added
-                            ? 'Ajoutée'
-                            : e.archived
-                              ? 'Déjà dans les archives'
-                              : 'Déjà dans la bibliothèque'}
-                        </b>
-                      )}
-                    </span>
-                  </label>
-                  {(existing || added) && (
-                    <button
-                      className="round"
-                      aria-label={'Ouvrir ' + e.title}
-                      title="Ouvrir la fiche"
-                      disabled={busy}
-                      onClick={() => pick(e.id)}
-                    >
-                      <BookOpen />
-                    </button>
+            ) : null}
+            {!busy &&
+              (queued || ready || limited ? (
+                <div role="status" className="imp-ready">
+                  {queued > 0 && (
+                    <p>
+                      {num(queued, 'fiche détaillée en préparation', 'fiches détaillées en préparation')}
+                      . Tu peux fermer cette fenêtre.
+                    </p>
+                  )}
+                  {ready > 0 && (
+                    <p>{num(ready, 'fiche détaillée prête', 'fiches détaillées prêtes')}.</p>
+                  )}
+                  {limited > 0 && (
+                    <p>
+                      {num(limited, 'référence sans analyse', 'références sans analyse')}. Ouvre la fiche
+                      pour en savoir plus.
+                    </p>
                   )}
                 </div>
-              );
-            })}
+              ) : (
+                !available.length && (
+                  <p role="status" className="imp-ready">
+                    {saved.size ? 'Import terminé.' : 'Ces références sont déjà dans ta bibliothèque.'}
+                  </p>
+                )
+              ))}
+            {saving && rows.length > 100 ? (
+              <p className="imp-info">
+                Laisse cette fenêtre ouverte pendant l’enregistrement. Tu peux arrêter après le lot en
+                cours.
+              </p>
+            ) : (
+              rows.map(({ entry, existing }) => {
+                const added = saved.has(entry.id);
+                const e = live.get(entry.id) ?? entry;
+                const single = rows.length === 1 && (existing || added);
+                const meta = [e.authors, e.year].filter(Boolean).join(' · ');
+                return (
+                  <div key={e.id} className={single ? 'imp-row imp-single' : 'imp-row'}>
+                    <label>
+                      {added || existing ? (
+                        <Check aria-hidden="true" />
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={selected.has(e.id)}
+                          onChange={() => toggle(e.id)}
+                          disabled={busy}
+                        />
+                      )}
+                      <span>
+                        {e.title}
+                        {meta && <small>{meta}</small>}
+                        {e.links[0] && <small>{e.links[0].label}</small>}
+                        {(existing || added) && (
+                          <b>
+                            {e.study && !e.archived
+                              ? {
+                                  queued: 'En préparation',
+                                  ready: 'Fiche détaillée prête',
+                                  limited: 'Analyse indisponible',
+                                }[e.study.state]
+                              : added
+                                ? 'Ajoutée'
+                                : e.archived
+                                  ? 'Déjà dans les archives'
+                                  : 'Déjà dans la bibliothèque'}
+                          </b>
+                        )}
+                      </span>
+                    </label>
+                    {(existing || added) && (
+                      <button
+                        className={single ? 'basic' : 'round'}
+                        aria-label={single ? undefined : 'Ouvrir ' + e.title}
+                        title="Ouvrir la fiche"
+                        disabled={busy}
+                        onClick={() => pick(e.id)}
+                      >
+                        <BookOpen aria-hidden="true" />
+                        {single && 'Ouvrir la fiche'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </>
         )}
       </div>
@@ -565,7 +660,7 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
               max={1}
               value={fraction}
             />
-            <span role="status">{stopping ? 'Arrêt après la fiche en cours…' : progress}</span>
+            <span role="status">{stopping ? 'Arrêt après le lot en cours…' : progress}</span>
             <button
               className="basic"
               disabled={stopping}

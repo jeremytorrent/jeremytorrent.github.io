@@ -197,15 +197,39 @@ export async function list() {
     if (data.length < 100) return entries;
   }
 }
-export async function recentStudies(after: number) {
-  const { data, error } = await table()
-    .select(columns)
-    .gt('updated', after)
-    .in('data->study->>state', ['ready', 'limited'])
-    .order('updated', { ascending: false })
-    .limit(300);
-  if (error) throw Error('Actualisation indisponible.');
-  return (data as Row[]).map(unpack);
+export async function recentStudies(after: number, signal: AbortSignal) {
+  const rows: Entry[] = [];
+  for (;;) {
+    const { data, error } = await table()
+      .select(columns)
+      .gt('updated', after)
+      .in('data->study->>state', ['ready', 'limited'])
+      .order('updated')
+      .order('id')
+      .range(rows.length, rows.length + 99)
+      .abortSignal(signal);
+    if (error) throw Error('Actualisation indisponible.');
+    rows.push(...(data as Row[]).map(unpack));
+    if (data.length < 100) return rows;
+  }
+}
+// Only freshly prepared references may enter this insert-only path.
+// The server applies ownership and access policies to the whole transaction.
+export async function insertReferences(entries: Entry[]): Promise<Entry[]> {
+  if (entries.length < 1 || entries.length > 50) throw Error('Taille du lot invalide.');
+  const input = entries.map(({ id, created, updated, ...data }) => {
+    if (created || updated || data.files.length || JSON.stringify(data).length > 600000)
+      throw Error('Référence invalide.');
+    return { id, data };
+  });
+  const { data, error } = await table().insert(input).select(columns);
+  if (error || !data || data.length !== entries.length) throw Error('Enregistrement incomplet.');
+  const returned = new Map((data as Row[]).map((row) => [row.id, unpack(row)]));
+  return entries.map(({ id }) => {
+    const entry = returned.get(id);
+    if (!entry) throw Error('Référence non confirmée.');
+    return entry;
+  });
 }
 export async function write(item: Entry, prior?: Entry): Promise<Entry> {
   const { id, created, updated, ...data } = item;

@@ -1,11 +1,12 @@
 import type { Entry } from './types';
 
-type Metadata = Pick<
+export type Metadata = Pick<
   Entry,
   'title' | 'authors' | 'year' | 'summary' | 'kind' | 'body' | 'tags' | 'links'
 >;
-export const maxDois = 250;
-export const maxRefs = 1000;
+export const maxDois = 2000;
+export const maxRefs = 2000;
+export const batchSize = 25;
 export const maxSize = 5 * 1024 * 1024;
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
 const clean = (s: unknown) =>
@@ -69,14 +70,19 @@ export function extractDOIs(source: string) {
     }
     let value = token.replace(/[.:'!\u2019\u2018\u2026]+$/g, '');
     // Preserve balanced brackets in DOI suffixes such as S1234(19)00001-2.
-    let excess = (value.match(/\)/g)?.length ?? 0) - (value.match(/\(/g)?.length ?? 0);
-    while (excess-- > 0 && value.endsWith(')')) value = value.slice(0, -1);
+    if (value.endsWith(')')) {
+      const excess = (value.match(/\)/g)?.length ?? 0) - (value.match(/\(/g)?.length ?? 0);
+      if (excess > 0) value = value.slice(0, -Math.min(excess, value.match(/\)+$/)![0].length));
+    }
     const doi = doiKey(value);
     if (!doi) {
       ignored++;
       continue;
     }
-    if (ids.has(doi)) repeated++;
+    if (ids.has(doi)) {
+      repeated++;
+      continue;
+    }
     ids.add(doi);
     if (ids.size > maxDois)
       throw Error('Plus de ' + maxDois + ' DOI distincts. Répartis tes références en plusieurs lots.');
@@ -303,6 +309,49 @@ function dataCite(r: DataCiteWork, doi: string) {
     tags: (r.subjects ?? []).map((s) => s.subject ?? ''),
     doi,
   });
+}
+
+// Multiple DOI filters are combined with OR. Keep a single, bounded list
+// request per call and let the caller retry missing records as singletons.
+export async function lookupBatch(ids: string[], signal: AbortSignal): Promise<Map<string, Metadata>> {
+  signal.throwIfAborted();
+  if (ids.length > batchSize) throw Error('Lot de recherche trop grand.');
+  const found = new Map<string, Metadata>();
+  const requested = new Set<string>();
+  const fields =
+    'DOI,title,subtitle,author,issued,published,type,container-title,publisher,volume,issue,page,abstract,subject';
+  const prefix = 'https://api.crossref.org/works?filter=';
+  let filter = '';
+  for (const id of ids) {
+    if (!id || id !== doiKey(id) || id.startsWith('10.5281/zenodo.') || requested.has(id)) continue;
+    const part = encodeURIComponent((filter ? ',' : '') + 'doi:' + id);
+    if (prefix.length + filter.length + part.length + fields.length + 20 > 2000) continue;
+    requested.add(id);
+    filter += part;
+  }
+  if (!requested.size) return found;
+  const response = await fetch(prefix + filter + '&rows=' + requested.size + '&select=' + fields, {
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+    signal,
+  });
+  if ([400, 404, 410, 414, 422].includes(response.status)) return found;
+  if (!response.ok) throw Error(String(response.status));
+  const records = (await response.json())?.message?.items;
+  if (!Array.isArray(records)) return found;
+  for (const record of records) {
+    const id = typeof record?.DOI === 'string' ? doiKey(record.DOI) : '';
+    if (!requested.has(id) || found.has(id) || !Array.isArray(record.title) || !record.title[0])
+      continue;
+    try {
+      found.set(id, crossref(record, id));
+    } catch {
+      // One malformed work must not discard the other verified matches.
+    }
+  }
+  return found;
 }
 
 export async function lookupDOI(doi: string, signal: AbortSignal): Promise<Metadata> {
