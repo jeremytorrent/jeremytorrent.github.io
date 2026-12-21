@@ -131,6 +131,7 @@ function StudyPanel({
   const queued = study?.state === 'queued';
   const ready = study?.state === 'ready';
   const limited = study?.state === 'limited';
+  const guide = ready && (study.engine === 'extract' || study.engine === 'fallback');
   const canRequest = !!doi && !item.archived && !item.paper && !item.watch;
   if (!study && !canRequest) return null;
   const completed = study?.date && new Date(study.date + 'T12:00:00');
@@ -150,13 +151,29 @@ function StudyPanel({
         <div className="rd-study-heading">
           {queued ? <Clock /> : <BookOpen />}
           {ready
-            ? ['Fiche détaillée', basis, date].filter(Boolean).join(' · ')
+            ? [
+                guide
+                  ? 'Guide de lecture automatique'
+                  : study.engine === 'gemini'
+                    ? 'Analyse Gemini'
+                    : 'Fiche détaillée',
+                basis,
+                date,
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : queued
-              ? 'Fiche détaillée en préparation'
+              ? 'Fiche en préparation'
               : limited
                 ? 'Analyse indisponible'
                 : 'Fiche de lecture en français'}
         </div>
+        {guide && (
+          <p>
+            {study.engine === 'fallback' ? 'Gemini est indisponible. ' : ''}Ce guide relève les éléments
+            repérables dans la source. Les extraits restent dans leur langue d’origine.
+          </p>
+        )}
         {changed && (
           <p className="rd-study-change">
             Le DOI de cette fiche a changé. {ready ? 'Cette analyse concerne' : 'La demande concerne'}{' '}
@@ -176,9 +193,9 @@ function StudyPanel({
           : !ready &&
             canRequest && (
               <p>
-                La préparation démarre dès que tu valides. L’IA hébergée par OVHcloud utilise seulement
-                les données publiques liées au DOI {doi}, dont le résumé ou le texte accessible. Le
-                niveau de détail dépend de ces sources. Tes notes et tes PDF restent privés.
+                Le guide se prépare dès la validation à partir des sources publiques du DOI {doi}. Si tu
+                as activé Gemini dans « Mon espace », il rédige une analyse en français. Tes notes et tes
+                PDF restent privés.
               </p>
             )}
       </div>

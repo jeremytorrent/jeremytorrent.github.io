@@ -1,0 +1,48 @@
+.gemini-settings h2 span {
+  margin-left: 0.25rem;
+  vertical-align: middle;
+  color: var(--muted);
+  font: 500 0.86rem/1.4 var(--sans);
+  letter-spacing: normal;
+}
+
+.gemini-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+#gemini-panel {
+  margin-top: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.7rem;
+  background: var(--wash);
+  overflow-wrap: anywhere;
+}
+
+#gemini-panel p:first-child {
+  margin-top: 0;
+}
+
+#gemini-panel p:last-child {
+  margin-bottom: 0;
+}
+
+#gemini-panel .gemini-hint,
+#gemini-privacy {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+
+#gemini-panel [role='alert'] {
+  color: #913918;
+}
+
+#gemini-panel label {
+  display: block;
+  font-weight: 600;
+}
+
+.gemini-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}

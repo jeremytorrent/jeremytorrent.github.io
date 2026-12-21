@@ -16,6 +16,7 @@ export interface WatchMeta {
   reason: string;
 }
 export interface Study {
+  engine?: 'extract' | 'gemini' | 'fallback';
   state: 'queued' | 'ready' | 'limited';
   doi: string;
   ticket: string;

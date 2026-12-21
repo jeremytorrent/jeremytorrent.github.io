@@ -27,6 +27,7 @@ import type { Entry, WatchState } from './types';
 import { delivered } from './study';
 import Watch, { WatchDetail } from './Watch';
 import Gate from './Gate';
+import Gemini from './Gemini';
 import Security, { Devices } from './Security';
 import Papers from './Papers';
 import Review, { dueCount } from './Review';
@@ -131,6 +132,7 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
   return (
     <div className="account">
       <Devices onAssurance={setElevated} />
+      <Gemini elevated={elevated} />
       <h2>Fichiers privés</h2>
       <p>{labelSize(used)} sur 1 Go de PDF joints aux fiches, archives comprises.</p>
       <progress value={used} max={db.cap} />
@@ -632,7 +634,10 @@ function Desk({ user }: { user: Viewer }) {
                                   {
                                     {
                                       queued: 'En préparation',
-                                      ready: 'Fiche détaillée',
+                                      ready:
+                                        e.study.engine === 'extract' || e.study.engine === 'fallback'
+                                          ? 'Guide de lecture'
+                                          : 'Fiche détaillée',
                                       limited: 'Analyse indisponible',
                                     }[e.study.state]
                                   }

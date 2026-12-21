@@ -513,14 +513,15 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                   disabled={busy}
                   aria-describedby="imp-study-info"
                 />
-                <label htmlFor="imp-details">Créer des fiches détaillées en français</label>
+                <label htmlFor="imp-details">Préparer les fiches de lecture dès l’import</label>
                 <small id="imp-study-info">
                   La préparation commence dès l’import. Pour plusieurs DOI, les fiches se créent
                   successivement.{' '}
                   {selected.size >= 20 &&
                     'Un gros lot peut prendre plusieurs heures. Tu peux quitter la page après la confirmation de l’enregistrement.'}{' '}
-                  L’IA hébergée par OVHcloud utilise uniquement les données publiques de la référence, le
-                  résumé ou le texte accessible. Tes notes et tes PDF restent privés.
+                  Le guide automatique s’appuie sur les sources publiques. Pour une analyse approfondie
+                  en français, active Gemini dans « Mon espace » avant l’import. Tes notes et PDF restent
+                  privés.
                 </small>
               </div>
             )}
@@ -565,13 +566,11 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                 <div role="status" className="imp-ready">
                   {queued > 0 && (
                     <p>
-                      {num(queued, 'fiche détaillée en préparation', 'fiches détaillées en préparation')}
-                      . Tu peux fermer cette fenêtre.
+                      {num(queued, 'fiche en préparation', 'fiches en préparation')}. Tu peux fermer
+                      cette fenêtre.
                     </p>
                   )}
-                  {ready > 0 && (
-                    <p>{num(ready, 'fiche détaillée prête', 'fiches détaillées prêtes')}.</p>
-                  )}
+                  {ready > 0 && <p>{num(ready, 'fiche prête', 'fiches prêtes')}.</p>}
                   {limited > 0 && (
                     <p>
                       {num(limited, 'référence sans analyse', 'références sans analyse')}. Ouvre la fiche
@@ -619,7 +618,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                             {e.study && !e.archived
                               ? {
                                   queued: 'En préparation',
-                                  ready: 'Fiche détaillée prête',
+                                  ready: 'Fiche prête',
                                   limited: 'Analyse indisponible',
                                 }[e.study.state]
                               : added

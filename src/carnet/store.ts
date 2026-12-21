@@ -314,3 +314,34 @@ export async function lastWatch() {
   if (error) throw Error('Historique momentanément indisponible.');
   return (data?.[0] || null) as { run_day: string; added: number } | null;
 }
+
+export async function geminiStatus(): Promise<boolean> {
+  const { data, error } = await db.rpc('library_reader_option', { op: 'status', credential: null });
+  if (error || typeof data !== 'boolean') throw Error('Vérification indisponible.');
+  return data;
+}
+export async function setGemini(value: string | null): Promise<boolean> {
+  if (value === null) {
+    const { data, error } = await db.rpc('library_reader_option', { op: 'delete', credential: null });
+    if (error || typeof data !== 'boolean') throw Error('Retrait non confirmé.');
+    return data;
+  }
+  const { data } = await db.auth.getSession();
+  if (!data.session) throw Error('Connexion requise.');
+  const response = await fetch(base + '/functions/v1/doi-reader/configure', {
+    method: 'POST',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(28000),
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: key,
+      Authorization: 'Bearer ' + data.session.access_token,
+    },
+    body: JSON.stringify({ credential: value }),
+  });
+  if (response.status !== 204) throw Error('Vérification impossible.');
+  return await geminiStatus();
+}
