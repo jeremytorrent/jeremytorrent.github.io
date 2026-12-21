@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, FileUp, X } from 'lucide-react';
 import { empty } from './store';
 import type { Entry } from './types';
-import { doiInput, duplicateIndex, fromRIS, lookupDOI, maxDois, maxRefs, maxSize } from './references';
+import {
+  extractDOIs,
+  duplicateIndex,
+  fromRIS,
+  lookupDOI,
+  maxDois,
+  maxRefs,
+  maxSize,
+} from './references';
 import './imports.css';
 
 type Props = {
@@ -34,7 +42,20 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
   const index = useMemo(() => duplicateIndex(items), [items]);
   const available = rows.filter((r) => !r.existing && !saved.has(r.entry.id));
   const source = mode === 'doi' ? dois : ris;
+  const [missing, setMissing] = useState<string[]>([]);
+  const [fraction, setFraction] = useState(0);
+  const parsed = useMemo(() => {
+    if (mode !== 'doi' || !dois.trim()) return null;
+    try {
+      return extractDOIs(dois);
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Vérifie tes DOI.';
+    }
+  }, [dois, mode]);
+  const reset = mode === 'doi' ? setDois : setRis;
   const clear = () => {
+    setMissing([]);
+    setFraction(0);
     setRows([]);
     setSaved(new Set());
     setSelected(new Set());
@@ -69,28 +90,35 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
   async function readFile(file: File) {
     if (task.current) return;
     clear();
-    setRis('');
+    reset('');
     if (file.size > maxSize)
-      return setError('Le fichier dépasse 5 Mo. Exporte une sélection plus petite depuis Zotero.');
+      return setError('Le fichier dépasse 5 Mo. Choisis une sélection plus petite.');
     const job = (task.current = new AbortController());
     setProgress('Lecture du fichier…');
     try {
       const value = await file.text();
-      if (!job.signal.aborted) setRis(value);
+      if (!job.signal.aborted) reset(value);
     } catch {
-      setError('Lecture impossible. Colle le texte de ton export RIS.');
+      setError('Lecture impossible. Colle les références directement.');
     } finally {
       finish(job);
     }
   }
-  async function preview() {
+  async function preview(retry = false) {
     if (task.current) return;
     const job = (task.current = new AbortController());
-    clear();
-    const list: Row[] = [],
-      local = duplicateIndex([]),
+    if (!retry) clear();
+    else {
+      setMissing([]);
+      setInfo('');
+      setError('');
+      setFraction(0);
+    }
+    const list: Row[] = retry ? [...rows] : [],
+      local = duplicateIndex(list.map((l) => l.entry)),
       failed: string[] = [],
       notes: string[] = [];
+    const marked = retry ? new Set(selected) : new Set<string>();
     let repeated = 0;
     function add(entry: Entry) {
       const match = index.find(entry);
@@ -101,62 +129,80 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
       }
       local.add(shown);
       list.push({ entry: shown, existing: !!match });
+      if (!match) marked.add(shown.id);
     }
     try {
       if (mode === 'ris') {
         const { results, ignored } = fromRIS(source);
-        for (const r of results) add({ ...empty(), ...r });
+        for (const ref of results) add({ ...empty(), ...ref });
         if (ignored)
           notes.push(num(ignored, 'notice sans titre ignorée', 'notices sans titre ignorées') + '.');
       } else {
-        const ids = doiInput(dois);
+        if (typeof parsed === 'string') throw Error(parsed);
+        if (!parsed?.ids.length)
+          throw Error('Aucun DOI reconnu. Vérifie le texte ou essaie un export RIS.');
+        const ids = retry ? missing : parsed.ids;
+        if (!retry) {
+          repeated = parsed.repeated;
+          if (parsed.ignored)
+            notes.push(num(parsed.ignored, 'DOI invalide écarté', 'DOI invalides écartés') + '.');
+        }
+        let requested = false,
+          networkFailures = 0;
         for (let i = 0; i < ids.length; i++) {
-          if (job.signal.aborted) return;
-          const id = ids[i],
-            previous = index.dois.get(id);
+          const id = ids[i];
+          if (job.signal.aborted) {
+            failed.push(...ids.slice(i));
+            break;
+          }
+          setFraction(i / ids.length);
           setProgress('Recherche de la référence ' + (i + 1) + ' sur ' + ids.length + '…');
+          const previous = index.dois.get(id);
           if (previous) {
             add(previous);
             continue;
           }
-          // Crossref public pool: one request at a time, fewer than five per second.
-          if (i) await new Promise<void>((resolve) => setTimeout(resolve, 300));
-          if (job.signal.aborted) return;
+          // At most one lookup at a time; keep inside both registries’ public limits.
+          if (requested) await new Promise<void>((resolve) => setTimeout(resolve, 650));
+          if (job.signal.aborted) {
+            failed.push(...ids.slice(i));
+            break;
+          }
+          requested = true;
           const call = new AbortController(),
             stop = () => call.abort();
           job.signal.addEventListener('abort', stop);
-          const timer = setTimeout(stop, 10000);
+          const timer = setTimeout(stop, 15000);
           try {
             const ref = await lookupDOI(id, call.signal);
             add({ ...empty(), ...ref });
+            networkFailures = 0;
           } catch (e) {
-            if (job.signal.aborted) return;
-            if (e instanceof Error && ['429', '403', '503'].includes(e.message)) {
+            const reason = e instanceof Error ? e.message : '';
+            networkFailures = reason === '404' ? 0 : networkFailures + 1;
+            if (job.signal.aborted || ['403', '429', '503'].includes(reason) || networkFailures >= 3) {
               failed.push(...ids.slice(i));
+              notes.push(
+                job.signal.aborted
+                  ? 'Recherche interrompue.'
+                  : 'Service temporairement indisponible. Réessaie plus tard.',
+              );
               break;
             }
             failed.push(id);
-            if (call.signal.aborted || failed.length >= 4) {
-              failed.push(...ids.slice(i + 1));
-              break;
-            }
           } finally {
             clearTimeout(timer);
             job.signal.removeEventListener('abort', stop);
           }
         }
       }
-      if (job.signal.aborted) return;
+      if (task.current !== job) return;
       if (repeated) notes.push(num(repeated, 'doublon écarté', 'doublons écartés') + '.');
-      if (failed.length)
-        notes.push(
-          'Crossref n’a pas pu fournir ces références. Réessaie plus tard ou utilise un export RIS. ' +
-            failed.join(', '),
-        );
+      setMissing(failed);
       setRows(list);
-      setSelected(new Set(list.filter((r) => !r.existing).map((r) => r.entry.id)));
-      if (list.length) setInfo(notes.join(' '));
-      else setError(notes.join(' ') || 'Aucune référence à afficher.');
+      setSelected(marked);
+      setInfo(notes.join(' '));
+      if (!list.length && !failed.length) setError('Aucune référence à afficher.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Vérifie les références et réessaie.');
     } finally {
@@ -173,6 +219,7 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
       for (let i = 0; i < chosen.length; i++) {
         if (job.signal.aborted) break;
         const entry = chosen[i].entry;
+        setFraction(i / chosen.length);
         setProgress('Enregistrement de la fiche ' + (i + 1) + ' sur ' + chosen.length + '…');
         await save({ ...entry, domain: domain.trim() }, []);
         if (!task.current) return;
@@ -220,6 +267,22 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
         </button>
       </header>
       <div className="imp-scroll" key={rows.length ? 'preview' : 'source'}>
+        {info && <p className="imp-info">{info}</p>}
+        {missing.length > 0 && (
+          <div className="imp-missing">
+            <details>
+              <summary>{num(missing.length, 'DOI à reprendre', 'DOI à reprendre')}</summary>
+              <p>
+                Ces DOI restent introuvables ou n’ont pas encore été vérifiés. Tu peux copier cette
+                liste.
+              </p>
+              <pre>{missing.join('\n')}</pre>
+            </details>
+            <button className="basic" disabled={busy} onClick={() => void preview(true)}>
+              Réessayer les DOI manquants
+            </button>
+          </div>
+        )}
         {!rows.length ? (
           <fieldset disabled={busy}>
             <div className="imp-modes">
@@ -227,7 +290,7 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                 aria-pressed={mode === 'doi'}
                 onClick={() => {
                   setMode('doi');
-                  setError('');
+                  clear();
                 }}
               >
                 DOI
@@ -236,47 +299,73 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                 aria-pressed={mode === 'ris'}
                 onClick={() => {
                   setMode('ris');
-                  setError('');
+                  clear();
                 }}
               >
                 Zotero · RIS
               </button>
             </div>
+            <input
+              hidden
+              type="file"
+              ref={picker}
+              accept={
+                mode === 'doi'
+                  ? '.txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values'
+                  : '.ris,.txt,application/x-research-info-systems'
+              }
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void readFile(file);
+                e.target.value = '';
+              }}
+            />
             {mode === 'doi' ? (
               <>
+                <button className="basic" onClick={() => picker.current?.click()}>
+                  <FileUp />
+                  Choisir un fichier CSV, TSV ou TXT
+                </button>
                 <label>
-                  DOI ou liens doi.org
+                  Ou colle tes DOI, liens ou références bibliographiques
                   <textarea
                     autoCapitalize="none"
                     autoComplete="off"
                     spellCheck={false}
                     rows={5}
-                    maxLength={15000}
                     value={dois}
-                    onChange={(e) => setDois(e.target.value)}
+                    onChange={(e) => {
+                      clear();
+                      setDois(e.target.value);
+                    }}
                     placeholder={'10.1287/orsc.2.1.71\nhttps://doi.org/10.2307/2095101'}
                   />
                 </label>
+                {typeof parsed === 'string' ? (
+                  <p role="alert">{parsed}</p>
+                ) : (
+                  parsed &&
+                  (parsed.ids.length ? (
+                    <details className="imp-detected">
+                      <summary>
+                        {num(parsed.ids.length, 'DOI détecté', 'DOI détectés')} sur {maxDois}{' '}
+                        {parsed.repeated > 0 ? ' · ' + num(parsed.repeated, 'doublon') : ''}
+                      </summary>
+                      <pre>{parsed.ids.join('\n')}</pre>
+                    </details>
+                  ) : (
+                    <small>Aucun DOI détecté. Vérifie le texte ou utilise un fichier RIS.</small>
+                  ))
+                )}
                 <small>
-                  Un DOI par ligne, jusqu’à {maxDois}. En cliquant sur « Prévisualiser », tu envoies les
-                  DOI à Crossref pour récupérer les références manquantes. Tes notes et tes PDF restent
-                  privés.
+                  Jusqu’à {maxDois} DOI par lot et 5 Mo par fichier. La détection se fait sur ton
+                  appareil. « Prévisualiser » envoie uniquement les DOI absents à Crossref ou DataCite, y
+                  compris pour les dépôts Zenodo.
                 </small>
               </>
             ) : (
               <>
                 <p>Dans Zotero, sélectionne tes références, puis exporte-les au format RIS en UTF-8.</p>
-                <input
-                  hidden
-                  type="file"
-                  ref={picker}
-                  accept=".ris,.txt,application/x-research-info-systems"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void readFile(f);
-                    e.target.value = '';
-                  }}
-                />
                 <button className="basic" onClick={() => picker.current?.click()}>
                   <FileUp />
                   Choisir un fichier RIS
@@ -302,7 +391,6 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
           </fieldset>
         ) : (
           <>
-            {info && <p className="imp-info">{info}</p>}
             {available.length > 0 && (
               <label>
                 Domaine des nouvelles fiches (facultatif)
@@ -397,6 +485,12 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
         {error && <p role="alert">{error}</p>}
         {busy ? (
           <>
+            <progress
+              className="imp-progress"
+              aria-label="Progression de l’import"
+              max={1}
+              value={fraction}
+            />
             <span role="status">{stopping ? 'Arrêt après la fiche en cours…' : progress}</span>
             <button
               className="basic"
@@ -432,7 +526,14 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
             <button className="text-action" onClick={dismiss}>
               Annuler
             </button>
-            <button className="solid" disabled={!source.trim()} onClick={preview}>
+            <button
+              className="solid"
+              disabled={
+                !source.trim() ||
+                (mode === 'doi' && (!parsed || typeof parsed === 'string' || !parsed.ids.length))
+              }
+              onClick={() => void preview()}
+            >
               Prévisualiser
             </button>
           </>

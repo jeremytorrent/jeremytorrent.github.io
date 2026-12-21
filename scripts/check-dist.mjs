@@ -40,7 +40,7 @@ for (const file of htmlFiles) {
     assert.match(html, /name="robots" content="noindex, nofollow, noarchive"/);
     assert.match(html, /name="referrer" content="no-referrer"/);
     const directives = csp.split(';').map(x => x.trim());
-    for (const directive of ["connect-src 'self' https://kombunjdtuxlruryxhpb.supabase.co https://api.crossref.org", "img-src 'self' data:", "frame-src blob:", "form-action 'none'", "worker-src 'none'"]) {
+    for (const directive of ["connect-src 'self' https://kombunjdtuxlruryxhpb.supabase.co https://api.crossref.org https://api.datacite.org", "img-src 'self' data:", "frame-src blob:", "form-action 'none'", "worker-src 'none'"]) {
       assert(directives.includes(directive), 'Unexpected private library CSP policy: ' + directive);
     }
     assert(!csp.includes("'unsafe-eval'"), 'Do not allow dynamic script evaluation');

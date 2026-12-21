@@ -176,3 +176,42 @@
     padding-inline: 0.7rem;
   }
 }
+.ref-import .imp-detected,
+.ref-import .imp-missing {
+  background: var(--wash);
+  color: var(--leaf);
+  padding: 0.85rem;
+  border-radius: 0.65rem;
+  font-size: 0.94rem;
+}
+.ref-import .imp-missing {
+  margin-bottom: 1rem;
+  color: #804316;
+  background: #fff7ec;
+}
+.ref-import .imp-missing p {
+  margin-top: 0.6rem;
+}
+.ref-import .imp-missing button {
+  margin-top: 0.6rem;
+  background: var(--paper);
+}
+.ref-import summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ref-import pre {
+  margin: 0.55rem 0 0;
+  max-height: 9.5rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.88rem/1.5 monospace;
+  color: var(--ink);
+  user-select: all;
+}
+.ref-import .imp-progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--leaf);
+}

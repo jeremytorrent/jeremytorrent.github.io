@@ -5,7 +5,18 @@ export interface Paper {
   deadline: string;
   next: string;
 }
+export type WatchState = 'inbox' | 'later' | 'saved' | 'dismissed';
+export interface WatchMeta {
+  state: WatchState;
+  doi: string;
+  week: string;
+  date: string;
+  basis: 'abstract' | 'full';
+  venue: string;
+  reason: string;
+}
 export interface Entry {
+  watch?: WatchMeta;
   paper?: Paper;
   reading?: 'queue' | 'reading' | 'read';
   review?: { due: string; level: number; last: string };

@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { doiInput, doiKey, duplicateIndex, fromRIS } from '../src/carnet/references.ts';
+import {
+  doiInput,
+  doiKey,
+  duplicateIndex,
+  fromRIS,
+  lookupDOI,
+  extractDOIs,
+  maxDois,
+} from '../src/carnet/references.ts';
 import type { Entry } from '../src/carnet/types.ts';
-test('Only DOI identifiers can be sent to Crossref, once per identifier', () => {
+test('Validate and deduplicate DOI identifiers before any metadata lookup', () => {
   assert.deepEqual(doiInput('DOI: 10.1000/Example, https://doi.org/10.1000/example'), [
     '10.1000/example',
   ]);
@@ -13,7 +21,9 @@ test('Only DOI identifiers can be sent to Crossref, once per identifier', () => 
     '10.1000/example#section',
   ])
     assert.equal(doiKey(raw), '');
-  assert.throws(() => doiInput(Array.from({ length: 26 }, (_, i) => '10.1000/item' + i).join('\n')));
+  assert.throws(() =>
+    doiInput(Array.from({ length: maxDois + 1 }, (_, i) => '10.1000/item' + i).join('\n')),
+  );
 });
 test('RIS import extracts article metadata and keeps only secure links', () => {
   const { results } = fromRIS(
@@ -29,4 +39,81 @@ test('RIS import extracts article metadata and keeps only secure links', () => {
   const idx = duplicateIndex([entry]);
   assert.equal(idx.find({ ...entry, title: 'New title' }), entry);
   assert.equal(idx.find({ ...entry, title: 'AN EXAMPLE.', links: [] }), entry);
+});
+
+test('Recognize DOI lists, pasted references and CSV fields without appending private data', () => {
+  const batch = Array.from({ length: 250 }, (_, i) => '10.1234/doi' + i);
+  assert.deepEqual(doiInput(batch.join(';')), batch);
+  const sample = [
+    'DOI;Private column',
+    '"10.5555/Journal";Internal notes',
+    'Author (2026). Example. (https://doi.org/10.1234%2FABC.42).',
+    'p. 42, doi:10.5555/journal;notes',
+    '10.5281/zenodo.1234?utm_source=private',
+    '10.1000/one\t10.2000/two#private',
+    'https://doi.org/10.1000/S1234(19)00012-3,10.1234/(ABC)',
+    '10.1000/../../nope',
+  ].join('\n');
+  assert.deepEqual(extractDOIs(sample), {
+    ids: [
+      '10.5555/journal',
+      '10.1234/abc.42',
+      '10.5281/zenodo.1234',
+      '10.1000/one',
+      '10.2000/two',
+      '10.1000/s1234(19)00012-3',
+      '10.1234/(abc)',
+    ],
+    repeated: 1,
+    ignored: 1,
+  });
+  assert.throws(() => doiInput('no identifier'));
+});
+test('Two versions under different DOI identifiers may have the same title', () => {
+  const [existing, other] = fromRIS(
+    'TY  - JOUR\nTI  - Identical\nDO  - 10.1000/a\nER  -\nTY  - JOUR\nTI  - Identical\nDO  - 10.1000/b\nER  -',
+  ).results;
+  assert.equal(duplicateIndex([existing as Entry]).find(other), undefined);
+});
+test('DataCite is used after a Crossref miss and directly for Zenodo deposits', async (t) => {
+  const called: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.equal(options.redirect, 'error');
+    called.push(url);
+    if (url.startsWith('https://api.crossref.org/')) return new Response(null, { status: 404 });
+    return Response.json({
+      data: {
+        attributes: {
+          doi: url.split('/dois/')[1],
+          titles: [{ title: 'Test metadata' }],
+          creators: [{ name: 'A. Writer' }],
+          types: { resourceTypeGeneral: 'Preprint' },
+          publicationYear: 2025,
+          publisher: 'Preprint server',
+          descriptions: [{ description: '<p>Summary</p>', descriptionType: 'Abstract' }],
+        },
+      },
+    });
+  });
+  const controller = new AbortController();
+  const result = await lookupDOI('10.1000/article', controller.signal);
+  assert.equal(result.summary, 'Summary');
+  assert.equal(result.year, '2025');
+  assert.equal(result.kind, 'Prépublication');
+  assert.equal(result.authors, 'A. Writer');
+  await lookupDOI('10.5281/zenodo.9999', controller.signal);
+  controller.abort();
+  await assert.rejects(lookupDOI('10.1000/cancel', controller.signal));
+  assert.deepEqual(called, [
+    'https://api.crossref.org/works/10.1000/article',
+    'https://api.datacite.org/dois/10.1000/article',
+    'https://api.datacite.org/dois/10.5281/zenodo.9999',
+  ]);
+});
+test('Back off on service rate limits without sending requests to the other registry', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 429 }));
+  await assert.rejects(lookupDOI('10.1000/throttled', new AbortController().signal), /429/);
+  assert.equal(fetch.mock.callCount(), 1);
 });

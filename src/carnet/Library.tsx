@@ -20,9 +20,11 @@ import {
   Trash2,
   Files,
   FileInput,
+  Inbox,
   NotebookPen,
 } from 'lucide-react';
-import type { Entry } from './types';
+import type { Entry, WatchState } from './types';
+import Watch, { WatchDetail } from './Watch';
 import Gate from './Gate';
 import Security, { Devices } from './Security';
 import Papers from './Papers';
@@ -41,7 +43,11 @@ const clean = (text: string) =>
 const today = () =>
   new Date().toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
 const hasDoc = (e: Entry) =>
-  !!e.files.length || e.links.some((l) => /\.pdf(?:[?#]|$)|(?:drive|kdrive)\.infomaniak\./i.test(l.url));
+  !!e.files.length ||
+  e.links.some(
+    (l) =>
+      l.label === 'PDF en accès libre' || /\.pdf(?:[?#]|$)|(?:drive|kdrive)\.infomaniak\./i.test(l.url),
+  );
 const unique = (xs: string[]) =>
   Array.from(new Set(xs.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
 const labelSize = (bytes: number) =>
@@ -54,6 +60,7 @@ const names = [
   { label: 'Archives', icon: Archive },
   { label: 'Mon espace', icon: Settings2 },
   { label: 'Mes articles', icon: Files },
+  { label: 'Veille', icon: Inbox },
 ];
 function exportEntries(items: Entry[]) {
   const url = URL.createObjectURL(
@@ -178,6 +185,7 @@ function Desk({ user }: { user: Viewer }) {
     [kind, setKind] = useState(''),
     [query, ask] = useState('');
   const [importing, showImport] = useState(false);
+  const [watchTab, setWatchTab] = useState<WatchState>('inbox');
   const [reading, byReading] = useState('');
   const [filter, setFilter] = useState('recent'),
     [selected, select] = useState(''),
@@ -186,7 +194,7 @@ function Desk({ user }: { user: Viewer }) {
     [drawer, open] = useState(false),
     [pdf, view] = useState<{ name: string; url: string } | null>(null);
   const [busy, wait] = useState(false);
-  const active = items.filter((v) => !v.archived),
+  const active = items.filter((v) => !v.archived && (!v.watch || v.watch.state === 'saved')),
     archived = items.filter((v) => v.archived);
   const groups = [
     active,
@@ -196,6 +204,7 @@ function Desk({ user }: { user: Viewer }) {
     archived,
     [],
     active.filter((v) => v.paper),
+    items.filter((v) => !v.archived && v.watch?.state === 'inbox'),
   ];
   const picked = items.find((x) => x.id === selected);
   const domains = unique(active.map((v) => v.domain));
@@ -211,6 +220,8 @@ function Desk({ user }: { user: Viewer }) {
               i.title,
               i.paper?.venue,
               i.paper?.next,
+              i.watch?.venue,
+              i.watch?.reason,
               i.paper?.deadline,
               i.authors,
               i.year,
@@ -248,6 +259,7 @@ function Desk({ user }: { user: Viewer }) {
     );
   function nav(n: number, d = '') {
     setMode(n);
+    if (n === 7) setWatchTab('inbox');
     setDomain(d);
     setKind('');
     byReading('');
@@ -301,7 +313,12 @@ function Desk({ user }: { user: Viewer }) {
     }
   }
   async function save(item: Entry, files: File[]) {
-    const saved = await db.upload(item, files, user.id, items);
+    const saved = await db.upload(
+      item.paper && item.watch ? { ...item, watch: { ...item.watch, state: 'saved' } } : item,
+      files,
+      user.id,
+      items,
+    );
     put(saved);
     go(saved.id);
   }
@@ -353,7 +370,7 @@ function Desk({ user }: { user: Viewer }) {
           )}
         </div>
         <nav>
-          {[0, 6, 1, 2, 3, 4].map((i) => {
+          {[0, 7, 6, 1, 2, 3, 4].map((i) => {
             const { icon: I, label } = names[i]!;
             return (
               <button className={i === mode && !domain ? 'sel' : ''} key={label} onClick={() => nav(i)}>
@@ -393,17 +410,20 @@ function Desk({ user }: { user: Viewer }) {
           </div>
         )}
         {picked ? (
-          <Reader
-            key={picked.id}
-            item={picked}
-            items={items}
-            back={() => go('')}
-            go={go}
-            edit={() => edit(picked)}
-            update={update}
-            openPdf={async (f) => view({ name: f.name, url: await db.viewPDF(user.id, f.id) })}
-            removePdf={async (f) => put(await db.removeFile(user.id, picked, f.id))}
-          />
+          <>
+            {picked.watch && <WatchDetail key={'tri-' + picked.id} entry={picked} update={update} />}
+            <Reader
+              key={picked.id}
+              item={picked}
+              items={items.filter((v) => !v.watch || v.watch.state === 'saved' || v.id === picked.id)}
+              back={() => go('')}
+              go={go}
+              edit={() => edit(picked)}
+              update={update}
+              openPdf={async (f) => view({ name: f.name, url: await db.viewPDF(user.id, f.id) })}
+              removePdf={async (f) => put(await db.removeFile(user.id, picked, f.id))}
+            />
+          </>
         ) : (
           <div className="browse">
             <div className="eyebrow">{today()}</div>
@@ -419,10 +439,12 @@ function Desk({ user }: { user: Viewer }) {
                 >
                   <RefreshCw />
                 </button>
-                <button className="solid" onClick={newItem}>
-                  <Plus />
-                  {mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
-                </button>
+                {mode !== 7 && (
+                  <button className="solid" onClick={newItem}>
+                    <Plus />
+                    {mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
+                  </button>
+                )}
               </div>
             </div>
             {loading ? (
@@ -431,6 +453,8 @@ function Desk({ user }: { user: Viewer }) {
               <Account user={user} items={items} />
             ) : mode === 3 ? (
               <Review items={active} go={go} update={update} />
+            ) : mode === 7 ? (
+              <Watch entries={items} tab={watchTab} setTab={setWatchTab} go={go} update={update} />
             ) : mode === 6 ? (
               <Papers items={active} go={go} create={newItem} edit={edit} />
             ) : (

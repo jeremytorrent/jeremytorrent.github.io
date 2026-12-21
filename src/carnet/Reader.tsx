@@ -1,3 +1,4 @@
+import Notebook from './Notebook';
 import { PaperSummary } from './Papers';
 
 import { useState, type ReactNode } from 'react';
@@ -115,6 +116,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [writing, setWriting] = useState(false);
   const [manualCopy, setManualCopy] = useState('');
   async function copy(kind: 'citation' | 'prompt') {
     const text = bibliographicText(item)[kind];
@@ -233,6 +235,10 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
             <option value="reading">En cours</option>
             <option value="read">Lu</option>
           </select>
+          <button type="button" className="rd-write" disabled={busy} onClick={() => setWriting(true)}>
+            <NotebookPen />
+            Écrire
+          </button>
           <button type="button" onClick={() => void copy('citation')}>
             <Copy />
             Copier la référence
@@ -260,15 +266,17 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
       <div className="rd-grid">
         <div className="rd-article">
           {prose(item.body)}
-          {item.notes && (
-            <section className="rd-notes">
-              <h2>
-                <NotebookPen />
-                Notes personnelles
-              </h2>
-              {prose(item.notes)}
-            </section>
-          )}
+          <section className="rd-notes">
+            <h2>
+              <NotebookPen />
+              Notes personnelles
+            </h2>
+            {item.notes && <div className="rd-note-body">{prose(item.notes)}</div>}
+            <button type="button" disabled={busy} onClick={() => setWriting(true)}>
+              <Pencil />
+              {item.notes ? 'Modifier mes notes' : 'Ajouter une note'}
+            </button>
+          </section>
           {review && (
             <section className="rd-review">
               <h2>Révision</h2>
@@ -387,6 +395,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
           {updated && <small className="rd-date">Mise à jour le {updated}</small>}
         </aside>
       </div>
+      {writing && <Notebook key={item.id} item={item} update={update} close={() => setWriting(false)} />}
     </article>
   );
 }

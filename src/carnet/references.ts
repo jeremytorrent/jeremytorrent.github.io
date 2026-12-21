@@ -4,7 +4,7 @@ type Metadata = Pick<
   Entry,
   'title' | 'authors' | 'year' | 'summary' | 'kind' | 'body' | 'tags' | 'links'
 >;
-export const maxDois = 25;
+export const maxDois = 250;
 export const maxRefs = 1000;
 export const maxSize = 5 * 1024 * 1024;
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
@@ -49,25 +49,44 @@ export function doiKey(raw: string) {
   return s.toLowerCase();
 }
 
+// Parse citations, tables and text exports locally. Delimiters such as a CSV
+// semicolon or URL query must never concatenate a neighbouring field to a DOI.
+export function extractDOIs(source: string) {
+  if (source.length > maxSize) throw Error('Limite le texte à 5 Mo.');
+  if (source.includes('\u0000')) throw Error('Utilise un fichier texte ou CSV en UTF-8.');
+  const ids = new Set<string>();
+  let repeated = 0,
+    ignored = 0;
+  const tokens = source
+    .replace(/%2f/gi, '/')
+    .replace(/%28/gi, '(')
+    .replace(/%29/gi, ')')
+    .matchAll(/(?:^|[^a-z\d_])(10\.\d{4,9}\/[^\s,;"<>\u201c\u201d\u00ab\u00bb?#\[\]{}|]*)/gi);
+  for (const [, token] of tokens) {
+    if (token.length > 512) {
+      ignored++;
+      continue;
+    }
+    let value = token.replace(/[.:'!\u2019\u2018\u2026]+$/g, '');
+    // Preserve balanced brackets in DOI suffixes such as S1234(19)00001-2.
+    let excess = (value.match(/\)/g)?.length ?? 0) - (value.match(/\(/g)?.length ?? 0);
+    while (excess-- > 0 && value.endsWith(')')) value = value.slice(0, -1);
+    const doi = doiKey(value);
+    if (!doi) {
+      ignored++;
+      continue;
+    }
+    if (ids.has(doi)) repeated++;
+    ids.add(doi);
+    if (ids.size > maxDois)
+      throw Error('Plus de ' + maxDois + ' DOI distincts. Répartis tes références en plusieurs lots.');
+  }
+  return { ids: [...ids], repeated, ignored };
+}
 export function doiInput(s: string) {
-  if (s.length > 15000) throw Error('La liste est trop longue. Colle uniquement les DOI.');
-  const parts = s
-    .trim()
-    .replace(/doi:[ \t]+/gi, 'doi:')
-    .split(/[\s,]+/)
-    .filter(Boolean);
-  if (!parts.length) throw Error('Colle au moins un DOI.');
-  const keys = parts.map(doiKey);
-  const invalid = keys.findIndex((k) => !k);
-  if (invalid !== -1)
-    throw Error(
-      'Vérifie le DOI n° ' +
-        (invalid + 1) +
-        '. Utilise un DOI ou une adresse doi.org, sans autre texte.',
-    );
-  const ids = unique(keys);
-  if (ids.length > maxDois) throw Error('Limite la liste à ' + maxDois + ' DOI à la fois.');
-  return ids;
+  const parsed = extractDOIs(s);
+  if (!parsed.ids.length) throw Error('Aucun DOI reconnu. Vérifie le texte ou essaie un export RIS.');
+  return parsed.ids;
 }
 
 const titleKey = (s: string) =>
@@ -92,7 +111,11 @@ export function duplicateIndex(items: Entry[]) {
       const match = dois.get(doiKey(l.url));
       if (match) return match;
     }
-    return titles.get(titleKey(row.title));
+    const similar = titles.get(titleKey(row.title));
+    // A preprint and the journal version may share their title.
+    if (similar && row.links.some((l) => doiKey(l.url)) && similar.links.some((l) => doiKey(l.url)))
+      return;
+    return similar;
   }
   return { add, find, dois };
 }
@@ -237,18 +260,80 @@ type Work = {
   subject?: string[];
   abstract?: string;
 };
-export async function lookupDOI(doi: string, signal: AbortSignal) {
-  if (!doi || doiKey(doi) !== doi) throw Error('DOI invalide.');
-  const response = await fetch('https://api.crossref.org/works/' + doi, {
-    credentials: 'omit',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-    signal,
+type DataCiteWork = {
+  doi?: string;
+  titles?: { title?: string; titleType?: string }[];
+  creators?: { name?: string; givenName?: string; familyName?: string }[];
+  publicationYear?: number;
+  publisher?: string | { name?: string };
+  types?: { resourceTypeGeneral?: string };
+  descriptions?: { description?: string; descriptionType?: string }[];
+  subjects?: { subject?: string }[];
+  container?: { title?: string; volume?: string; issue?: string; firstPage?: string; lastPage?: string };
+};
+function dataCite(r: DataCiteWork, doi: string) {
+  const names: Record<string, string> = {
+    Book: 'Livre',
+    BookChapter: 'Chapitre',
+    Dataset: 'Jeu de données',
+    Dissertation: 'Thèse',
+    Report: 'Rapport',
+    Preprint: 'Prépublication',
+    ConferencePaper: 'Communication',
+    JournalArticle: 'Article',
+    Software: 'Logiciel',
+    Text: 'Texte',
+  };
+  const kind = r.types?.resourceTypeGeneral;
+  const title = r.titles?.find((t) => !t.titleType)?.title || r.titles?.[0]?.title || '';
+  const subtitle = r.titles?.find((t) => t.titleType === 'Subtitle')?.title ?? '';
+  return metadata({
+    title: unique([title, subtitle]).join(' : '),
+    kind: kind && Object.hasOwn(names, kind) ? names[kind] : 'Document',
+    authors: (r.creators ?? []).map(
+      (c) => [c.givenName, c.familyName].filter(Boolean).join(' ') || c.name || '',
+    ),
+    venue:
+      r.container?.title || (typeof r.publisher === 'string' ? r.publisher : (r.publisher?.name ?? '')),
+    volume: r.container?.volume ?? '',
+    issue: r.container?.issue ?? '',
+    pages: unique([r.container?.firstPage ?? '', r.container?.lastPage ?? '']).join('–'),
+    year: String(r.publicationYear ?? ''),
+    abstract: r.descriptions?.find((d) => d.descriptionType === 'Abstract')?.description ?? '',
+    tags: (r.subjects ?? []).map((s) => s.subject ?? ''),
+    doi,
   });
-  if (!response.ok) throw Error(String(response.status));
-  const data: Work = (await response.json()).message;
-  if (doiKey(data?.DOI ?? '') !== doi) throw Error('DOI inattendu.');
+}
+
+export async function lookupDOI(doi: string, signal: AbortSignal): Promise<Metadata> {
+  if (!doi || doiKey(doi) !== doi) throw Error('DOI invalide.');
+  const registries = ['https://api.crossref.org/works/', 'https://api.datacite.org/dois/'];
+  if (doi.startsWith('10.5281/zenodo.')) registries.reverse();
+  for (const base of registries) {
+    signal.throwIfAborted();
+    const response = await fetch(base + doi, {
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      signal,
+    });
+    if ([400, 404, 410, 422].includes(response.status)) continue;
+    if (!response.ok) throw Error(String(response.status));
+    const result = await response.json();
+    if (base.startsWith('https://api.datacite.org/')) {
+      const data: DataCiteWork = result?.data?.attributes;
+      if (doiKey(data?.doi ?? result?.data?.id ?? '') !== doi) throw Error('DOI inattendu.');
+      if (!data?.titles?.length) continue;
+      return dataCite(data, doi);
+    }
+    const data: Work = result?.message;
+    if (doiKey(data?.DOI ?? '') !== doi) throw Error('DOI inattendu.');
+    if (data?.title?.[0]) return crossref(data, doi);
+  }
+  throw Error('404');
+}
+function crossref(data: Work, doi: string) {
   return metadata({
     title: unique([data.title?.[0] ?? '', data.subtitle?.[0] ?? '']).join(' : '),
     kind:

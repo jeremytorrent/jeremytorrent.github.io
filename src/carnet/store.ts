@@ -239,3 +239,13 @@ export async function erase(item: Entry) {
   const res = await table().delete().eq('id', item.id).eq('updated', item.updated).select('id');
   if (res.error || !res.data?.length) throw Error(stale);
 }
+
+export async function lastWatch() {
+  const { data, error } = await db
+    .from('library_watch_runs')
+    .select('run_day,added')
+    .order('run_day', { ascending: false })
+    .limit(1);
+  if (error) throw Error('Historique momentanément indisponible.');
+  return (data?.[0] || null) as { run_day: string; added: number } | null;
+}
