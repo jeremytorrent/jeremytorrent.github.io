@@ -13,8 +13,11 @@ const htmlFiles = readdirSync(root, { recursive: true }).filter((file) => file.e
 for (const route of routes) assert(existsSync(resolve(root, route.slice(1), 'index.html')), route);
 const sitemap = read('sitemap.xml');
 const indexed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+const library = 'bibliotheque/index.html';
+assert(htmlFiles.includes(library), 'Missing private library entry');
+assert(!indexed.some(link => link.includes('/bibliotheque/')), 'Private address in sitemap');
 assert.equal(indexed.length, new Set(indexed).size, 'Duplicate sitemap URL');
-assert.equal(indexed.length, htmlFiles.length - 1, 'Every public page appears in the sitemap');
+assert.equal(indexed.length, htmlFiles.length - 2, 'Every public page appears in the sitemap');
 for (const [, date] of sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) {
   assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
   assert(date <= new Date().toISOString().slice(0, 10), `Future sitemap date: ${date}`);
@@ -33,6 +36,13 @@ for (const file of htmlFiles) {
     const hash = createHash('sha256').update(script).digest('base64');
     assert(csp.includes(`'sha256-${hash}'`), `Inline module blocked by CSP: ${file}`);
   }
+  if (file === library) {
+    assert.match(html, /name="robots" content="noindex, nofollow, noarchive"/);
+    assert.match(html, /name="referrer" content="no-referrer"/);
+    assert(csp.includes("connect-src 'self' https://kombunjdtuxlruryxhpb.supabase.co"));
+    continue;
+  }
+  assert(!html.includes('/bibliotheque/'), 'Private route exposed on a public page');
   if (file === '404.html') {
     assert.match(html, /name="robots" content="noindex"/);
     continue;

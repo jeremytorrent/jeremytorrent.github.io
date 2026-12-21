@@ -1,0 +1,27 @@
+---
+import '@fontsource-variable/dm-sans';
+import '../carnet/carnet.css';
+import '../carnet/gate.css';
+import '../carnet/editor.css';
+import '../carnet/reader.css';
+Astro.csp?.insertDirective("connect-src 'self' https://kombunjdtuxlruryxhpb.supabase.co");
+Astro.csp?.insertDirective("frame-src blob:");
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#17473b" />
+    <title>Bibliothèque privée | Jeremy Torrent</title>
+  </head>
+  <body>
+    <div id="library"><p class="loading">Ouverture de la bibliothèque…</p></div>
+    <noscript>Active JavaScript pour te connecter.</noscript>
+    <script>
+      import '../carnet/start';
+    </script>
+  </body>
+</html>

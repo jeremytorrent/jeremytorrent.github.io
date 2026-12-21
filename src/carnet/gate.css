@@ -1,0 +1,236 @@
+.gate,
+.gate * {
+  box-sizing: border-box;
+}
+.gate {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.5rem, 5vh, 4rem) 1.4rem;
+  color: var(--ink, #162821);
+  background: var(--wash, #f4f6f3);
+  font: 400 1rem/1.5 var(--sans, system-ui, sans-serif);
+}
+.gate .gate-panel {
+  width: min(100%, 58rem);
+  min-height: 33rem;
+  display: grid;
+  grid-template-columns: 46fr 54fr;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  background: var(--paper, #fff);
+  box-shadow:
+    0 1px 3px #123d3012,
+    0 1.2rem 4rem #0d2b2210;
+  border: 1px solid var(--line, #dfe6e1);
+}
+.gate .gate-cover {
+  background: #17473b;
+  color: #fbfaf3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.8rem, 4vw, 3.25rem) clamp(1.5rem, 3.5vw, 2.8rem);
+  min-width: 0;
+  justify-content: center;
+}
+.gate .gate-signature {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+}
+.gate .gate-signature svg {
+  color: #e6bd79;
+  flex: none;
+}
+.gate :is(h1, h2, p) {
+  margin: 0;
+}
+.gate h1,
+.gate h2 {
+  font: 500 2rem/1.15 var(--serif, Georgia, serif);
+  letter-spacing: -0.04em;
+}
+.gate h1 {
+  font-size: clamp(2.2rem, 4.75vw, 3.5rem);
+  margin: clamp(3.4rem, 8vh, 5rem) 0 auto;
+  color: inherit;
+}
+.gate .gate-book {
+  width: 108%;
+  display: block;
+  margin: 2.1rem -4% 0;
+  color: #eeebd3;
+}
+.gate .gate-form {
+  width: 100%;
+  padding: clamp(2rem, 4.4vw, 3.6rem) clamp(2rem, 5.4vw, 4.6rem);
+  align-self: center;
+  min-width: 0;
+}
+.gate .gate-private {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--leaf, #1d604e);
+  font-weight: 650;
+  font-size: 0.92rem;
+}
+.gate h2 {
+  font-size: clamp(1.85rem, 3.3vw, 2.25rem);
+  margin: 0.55rem 0 1.55rem;
+  text-wrap: balance;
+}
+.gate .gate-intro,
+.gate .gate-notice {
+  margin: -0.4rem 0 1.2rem;
+  color: var(--muted, #566a60);
+  font-size: 0.97rem;
+}
+.gate .gate-notice {
+  border-left: 2px solid var(--leaf, #1d604e);
+  padding: 0.6rem 0.8rem;
+  background: var(--wash, #f4f6f3);
+}
+.gate form,
+.gate fieldset {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.gate fieldset {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gate label {
+  font: 600 0.94rem/1.42 var(--sans, system-ui, sans-serif);
+  display: grid;
+  gap: 0.42rem;
+  min-width: 0;
+}
+.gate input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  background: var(--paper, #fff);
+  color: var(--ink, #162821);
+  border: 1px solid #b6c8bf;
+  border-radius: 0.55rem;
+  padding: 0.7rem 0.85rem;
+  font: 400 1rem/1.5 var(--sans, system-ui, sans-serif);
+}
+.gate small {
+  font: 400 0.86rem/1.36 var(--sans, system-ui, sans-serif);
+  color: var(--muted, #566a60);
+}
+.gate [role='alert'] {
+  color: #953d1d;
+  font-size: 0.94rem;
+}
+.gate button {
+  border: none;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  font: 600 1rem/1.4 var(--sans, system-ui, sans-serif);
+  padding: 0.8rem;
+  min-height: 2.8rem;
+  width: 100%;
+  margin: 0.4rem 0 0;
+  background: none;
+}
+.gate button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.gate .gate-submit {
+  background: var(--leaf, #1d604e);
+  color: #fff;
+}
+.gate .gate-submit:hover {
+  background: #124536;
+}
+.gate .gate-switch {
+  font-size: 0.93rem;
+  color: var(--leaf, #1d604e);
+  padding: 0.65rem 0.15rem;
+  margin: 0.6rem 0 -0.7rem;
+}
+.gate .gate-home {
+  font-size: 0.9rem;
+  margin-top: 1.2rem;
+  padding: 0.55rem;
+  color: var(--muted, #566a60);
+  text-decoration: none;
+}
+.gate :is(.gate-switch, .gate-home):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22rem;
+}
+.gate :is(input, a, button):focus-visible {
+  outline: 2px solid var(--leaf, #1d604e);
+  outline-offset: 3px;
+}
+@media (max-width: 46rem) {
+  .gate {
+    padding: max(0.8rem, env(safe-area-inset-top)) 0.85rem max(0.85rem, env(safe-area-inset-bottom));
+  }
+  .gate .gate-panel {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 29rem);
+    min-height: 0;
+  }
+  .gate .gate-cover {
+    display: block;
+    padding: 1.5rem 1.4rem 1.6rem;
+    position: relative;
+  }
+  .gate .gate-signature {
+    font-size: 0.92rem;
+    gap: 0.45rem;
+  }
+  .gate .gate-signature svg {
+    width: 1.5rem;
+    height: auto;
+  }
+  .gate h1 {
+    font-size: clamp(1.65rem, 7vw, 2.3rem);
+    margin: 0.85rem 0 0;
+  }
+  .gate .gate-book {
+    position: absolute;
+    width: 32%;
+    right: 0.6rem;
+    bottom: 1.3rem;
+    margin: 0;
+  }
+  .gate .gate-form {
+    padding: 1.5rem clamp(1.15rem, 5vw, 2rem);
+  }
+  .gate h2 {
+    font-size: 1.7rem;
+    margin: 0.4rem 0 1.25rem;
+  }
+  .gate .gate-home {
+    margin-top: 0.55rem;
+  }
+}
+@media (max-width: 22rem) {
+  .gate .gate-book {
+    width: 22%;
+    bottom: auto;
+    top: 1rem;
+  }
+}
