@@ -28,5 +28,10 @@
     "@types/node": "24.10.1",
     "@types/sanitize-html": "2.16.2",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "svgo": {
+      "css-what": "8.1.0"
+    }
   }
 }
