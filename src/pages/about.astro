@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Portrait from '../components/Portrait.astro';
 import ProfileLinks from '../components/ProfileLinks.astro';
+import Career from '../components/Career.astro';
 import { evidence, profile, profilePaths, stom } from '../data/profile';
 import reviewVenues from '../data/peer-reviews.json';
 
@@ -12,13 +13,13 @@ const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspe
 ---
 <Base
   title="Jeremy Torrent | Researcher Profile and CV"
-  description="Jeremy Torrent is an associate researcher at Haute École Arc Santé. He studies sport management and governance, including how organisations allocate opportunities under uncertainty."
+  description="Jeremy Torrent’s academic CV: research, education at Oxford and Neuchâtel, professional experience, board service and editorial work in sport management and governance."
   kind="profile"
 >
   <div class="page-intro">
     <Portrait />
     <h1>About {profile.name}</h1>
-    <p>I am an associate researcher at {profile.affiliation} in Neuchâtel. My research in sport management and governance examines how organisations allocate opportunities when information is incomplete and outcomes are uncertain. I examine who has the authority to decide, what evidence organisations use and how they revisit earlier decisions.</p>
+    <p>I am an associate researcher at {profile.affiliation} (Neuchâtel). My research in sport management and governance examines how organisations allocate opportunities when information is incomplete and outcomes are uncertain. I examine who has the authority to decide, what evidence organisations use and how they revisit earlier decisions.</p>
     <a class="language-switch" href={profilePaths.fr} lang="fr" hreflang="fr">Version française</a>
   </div>
   <section class="section-row" id="curriculum-vitae" aria-labelledby="cv">
@@ -32,15 +33,11 @@ const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspe
         <dl>
           <div>
             <dt>Editor-in-Chief</dt>
-            <dd><a href={stom.url}>Swiss Talent Monitor</a></dd>
+            <dd><a href={stom.url}>Swiss Talent Monitor</a>, August 2026–present</dd>
           </div>
           <div>
             <dt>Associate Editor</dt>
-            <dd><a href={evidence.sage}>Journal of Sports Analytics</a></dd>
-          </div>
-          <div>
-            <dt>Editorial Board Member</dt>
-            <dd>Managing Sport and Leisure</dd>
+            <dd><a href={evidence.sage}>Journal of Sports Analytics</a>, October 2026–present</dd>
           </div>
         </dl>
       </div>
@@ -54,52 +51,7 @@ const reviewRows = [...namedVenues, ...(unlistedReviews ? [{ title: 'Venue unspe
           </div>)}
         </dl>}
       </div>
-      <div>
-        <h3>Education</h3>
-        <dl>
-          <div>
-            <dt>Master of Business Administration (MBA)</dt>
-            <dd>University of the People, in progress since 2025</dd>
-          </div>
-          <div>
-            <dt>Master’s degree in sport and learning sciences</dt>
-            <dd>University of Neuchâtel, 2023</dd>
-            <dd><a href={evidence.thesis}>Master’s thesis on competition talk by football coaches</a></dd>
-          </div>
-          <div>
-            <dt>Bachelor’s degree in sport and learning sciences</dt>
-            <dd>University of Neuchâtel, 2021</dd>
-          </div>
-        </dl>
-      </div>
-      <div>
-        <h3>Professional experience</h3>
-        <dl>
-          <div>
-            <dt>{profile.role}</dt>
-            <dd>{profile.affiliation} (HE-Arc), 2026–present</dd>
-          </div>
-          <div>
-            <dt>Scientific Collaborator</dt>
-            <dd>Haute École Arc Santé, 2023–2026</dd>
-          </div>
-          <div>
-            <dt>General Manager</dt>
-            <dd>Centre Holys, 2021–2023</dd>
-          </div>
-          <div>
-            <dt>Head of Performance and Methodology</dt>
-            <dd>Centre Holys, 2018–2021</dd>
-          </div>
-        </dl>
-      </div>
-      <div>
-        <h3>Coaching qualifications</h3>
-        <ul class="qualifications">
-          <li>UEFA B Youth</li>
-          <li>UEFA B coaching licence <span>(Swiss Football Association)</span></li>
-        </ul>
-      </div>
+      <Career />
     </div>
   </section>
   <section class="section-row" aria-labelledby="online-profiles">

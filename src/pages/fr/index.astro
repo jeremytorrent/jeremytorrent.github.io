@@ -3,19 +3,20 @@ import Base from '../../layouts/Base.astro';
 import Portrait from '../../components/Portrait.astro';
 import ProfileLinks from '../../components/ProfileLinks.astro';
 import PublicationEntry from '../../components/PublicationEntry.astro';
+import Career from '../../components/Career.astro';
 import { evidence, profile, profilePaths, stom } from '../../data/profile';
 import { featuredPublications } from '../../lib/publications';
 ---
 <Base
   title="Jeremy Torrent | Management et gouvernance du sport"
-  description="Jeremy Torrent étudie le management et la gouvernance du sport, notamment la manière dont les organisations sportives répartissent les opportunités sous incertitude."
+  description="Jeremy Torrent, chercheur suisse en management et gouvernance du sport à la HE-Arc (HES-SO). Recherches, publications et parcours professionnel."
   kind="profile"
   language="fr"
 >
   <div class="page-intro">
     <Portrait language="fr" />
     <h1>Jeremy Torrent</h1>
-    <p>Je suis chercheur associé à la {profile.affiliation}, à Neuchâtel. Mes travaux portent sur le management et la gouvernance du sport. J’étudie comment les organisations sportives répartissent les opportunités lorsque les informations sont incomplètes et les résultats incertains.</p>
+    <p>Je suis chercheur associé à la {profile.affiliationFr} (Neuchâtel). Mes travaux portent sur le management et la gouvernance du sport. J’étudie comment les organisations sportives répartissent les opportunités lorsque les informations sont incomplètes et les résultats incertains.</p>
     <a class="language-switch" href={profilePaths.en} lang="en" hreflang="en">English profile and CV</a>
   </div>
 
@@ -43,17 +44,20 @@ import { featuredPublications } from '../../lib/publications';
       <dl>
         <div>
           <dt>Rédacteur en chef</dt>
-          <dd><a href={stom.url}>Swiss Talent Monitor</a></dd>
+          <dd><a href={stom.url}>Swiss Talent Monitor</a>, depuis août 2026</dd>
         </div>
         <div>
           <dt>Éditeur associé</dt>
-          <dd><a href={evidence.sage}>Journal of Sports Analytics</a></dd>
-        </div>
-        <div>
-          <dt>Membre du comité de rédaction</dt>
-          <dd>Managing Sport and Leisure</dd>
+          <dd><a href={evidence.sage}>Journal of Sports Analytics</a>, depuis octobre 2026</dd>
         </div>
       </dl>
+    </div>
+  </section>
+
+  <section class="section-row" id="curriculum-vitae" aria-labelledby="cv">
+    <div class="section-label"><h2 id="cv">Curriculum vitae</h2></div>
+    <div class="cv-list">
+      <Career language="fr" />
     </div>
   </section>
 
