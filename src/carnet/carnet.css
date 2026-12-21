@@ -123,6 +123,8 @@ a {
   font-weight: 680;
 }
 .sidebar small {
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-left: auto;
   font-size: 0.85rem;
 }
@@ -705,4 +707,8 @@ a {
   .gate {
     display: none !important;
   }
+}
+
+.browse.browse-map {
+  max-width: 84rem;
 }

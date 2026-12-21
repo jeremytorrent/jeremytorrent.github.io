@@ -1,6 +1,8 @@
-import { useState, useEffect, useEffectEvent, useRef, useMemo, type SubmitEvent } from 'react';
+import { Activity, useState, useEffect, useEffectEvent, useRef, useMemo, type SubmitEvent } from 'react';
 import {
   BookOpen,
+  Network,
+  ScanSearch,
   Search,
   Star,
   Archive,
@@ -23,7 +25,12 @@ import {
   Inbox,
   NotebookPen,
 } from 'lucide-react';
-import type { Entry, WatchState } from './types';
+import type { Entry } from './types';
+import { startRoute, useDialogHistory, useLibraryNavigation } from './navigation';
+import { buildDiscovery } from './discovery';
+import { isLegacyQuestion, questionsFor } from './questions';
+import Research from './Research';
+import MindMap from './MindMap';
 import { delivered, studyLabel } from './study';
 import Watch, { WatchDetail } from './Watch';
 import Gate from './Gate';
@@ -63,7 +70,14 @@ const names = [
   { label: 'Mon espace', icon: Settings2 },
   { label: 'Mes articles', icon: Files },
   { label: 'Veille', icon: Inbox },
+  { label: 'Question de recherche', icon: ScanSearch },
+  { label: 'Carte mentale', icon: Network },
 ];
+function editable(item: Entry) {
+  if (!isLegacyQuestion(item.question)) return item;
+  const first = questionsFor(item).find((q) => q.kind !== 'Analyse ChatGPT');
+  return { ...item, question: first?.question ?? '', answer: first?.answer ?? '' };
+}
 function exportEntries(items: Entry[]) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify({ version: 1, fiches: items }, null, 2)], { type: 'application/json' }),
@@ -76,6 +90,7 @@ function exportEntries(items: Entry[]) {
 }
 function PDF({ url, name, close }: { url: string; name: string; close: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
+  useDialogHistory(modal);
   useEffect(() => {
     modal.current?.showModal();
     return () => URL.revokeObjectURL(url);
@@ -191,27 +206,27 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
 function Desk({ user }: { user: Viewer }) {
   const [items, setItems] = useState<Entry[]>([]),
     [loading, load] = useState(true);
-  const [mode, setMode] = useState<number>(() => (location.hash === '#analyse-doi' ? 5 : 0)),
-    [domain, setDomain] = useState(''),
-    [kind, setKind] = useState(''),
-    [query, ask] = useState('');
-  const [importing, showImport] = useState(false);
-  const [watchTab, setWatchTab] = useState<WatchState>('inbox');
-  const [reading, byReading] = useState('');
-  const [filter, setFilter] = useState('recent'),
-    [selected, select] = useState(''),
-    [draft, edit] = useState<Entry | null>(null);
+  const { route, change, back, visitKey } = useLibraryNavigation();
+  const { mode, domain, kind, query, watchTab, reading, filter, selected, focus, question } = route;
+  const [importing, showImport] = useState<string | null>(null);
+  const [draft, edit] = useState<Entry | null>(null);
   const [notice, note] = useState(''),
     [drawer, open] = useState(false),
     [pdf, view] = useState<{ name: string; url: string } | null>(null);
   const [busy, wait] = useState(false);
-  const active = items.filter((v) => !v.archived && (!v.watch || v.watch.state === 'saved')),
-    archived = items.filter((v) => v.archived);
+  const active = useMemo(
+    () => items.filter((v) => !v.archived && (!v.watch || v.watch.state === 'saved')),
+    [items],
+  );
+  const archived = items.filter((v) => v.archived);
+  const discovering = mode === 8 || mode === 9;
+  const discovery = useMemo(() => (discovering ? buildDiscovery(active) : null), [active, discovering]);
+  const due = useMemo(() => dueCount(active), [active, visitKey]);
   const groups = [
     active,
     active.filter((v) => v.favorite),
     active.filter(hasDoc),
-    active.filter((v) => v.question && v.answer),
+    [],
     archived,
     [],
     active.filter((v) => v.paper),
@@ -225,7 +240,7 @@ function Desk({ user }: { user: Viewer }) {
   const scope = (groups[mode] || []).filter((x) => !domain || x.domain === domain);
   const chatCount = scope.filter(inChatSelection).length;
   const terms = clean(query).trim().split(/\s+/).filter(Boolean);
-  const searching = !importing && terms.length > 0;
+  const searching = terms.length > 0;
   const index = useMemo(
     () =>
       !searching
@@ -269,7 +284,7 @@ function Desk({ user }: { user: Viewer }) {
           ),
     [items, searching],
   );
-  const results = (importing ? [] : scope)
+  const results = scope
     .filter(
       (x) =>
         (!kind || x.kind === kind) &&
@@ -290,24 +305,33 @@ function Desk({ user }: { user: Viewer }) {
             ? a.authors.localeCompare(b.authors, 'fr')
             : a.title.localeCompare(b.title, 'fr'),
     );
-  function nav(n: number, d = '') {
-    if (n !== 5 && location.hash === '#analyse-doi') history.replaceState(null, '', location.pathname + location.search);
-    setMode(n);
-    if (n === 7) setWatchTab('inbox');
-    setDomain(d);
-    setKind('');
-    byReading('');
-    ask('');
-    select('');
+  useEffect(() => {
+    open(false);
+    note('');
+  }, [visitKey]);
+  function nav(mode: number, domain = '') {
+    change({ ...startRoute, mode, domain, filter, question });
     open(false);
     note('');
     window.scrollTo(0, 0);
   }
   function go(id: string) {
-    select(id);
-    open(false);
-    note('');
-    window.scrollTo(0, 0);
+    change({ selected: id });
+  }
+  function browseMap(id: string) {
+    change({ ...startRoute, mode: 9, focus: id, question, filter });
+  }
+  function bibliography(label: string, rows: Entry[], body: string) {
+    const shared = rows[0]?.domain;
+    edit({
+      ...db.empty(),
+      title: label.slice(0, 300).replace(/[\uD800-\uDBFF]$/, ''),
+      kind: 'Bibliographie',
+      summary: label,
+      body,
+      related: rows.map((r) => r.id),
+      domain: shared && rows.every((r) => r.domain === shared) ? shared : '',
+    });
   }
   async function reload() {
     note('');
@@ -482,13 +506,13 @@ function Desk({ user }: { user: Viewer }) {
           )}
         </div>
         <nav>
-          {[0, 7, 6, 1, 2, 3, 4].map((i) => {
+          {[0, 8, 9, 3, 7, 6, 1, 2, 4].map((i) => {
             const { icon: I, label } = names[i]!;
             return (
               <button className={i === mode && !domain ? 'sel' : ''} key={label} onClick={() => nav(i)}>
                 <I />
                 <span>{label}</span>
-                <small>{i === 3 ? dueCount(active) : groups[i]?.length}</small>
+                {i < 8 && <small>{i === 3 ? due : groups[i]?.length}</small>}
               </button>
             );
           })}
@@ -522,23 +546,25 @@ function Desk({ user }: { user: Viewer }) {
             {notice} <button onClick={() => void reload()}>Actualiser</button>
           </div>
         )}
-        {picked ? (
+        {picked && (
           <>
             {picked.watch && <WatchDetail key={'tri-' + picked.id} entry={picked} update={update} />}
             <Reader
               key={picked.id}
               item={picked}
               items={items.filter((v) => !v.watch || v.watch.state === 'saved' || v.id === picked.id)}
-              back={() => go('')}
+              back={back}
+              map={active.includes(picked) ? browseMap : undefined}
               go={go}
-              edit={() => edit(picked)}
+              edit={() => edit(editable(picked))}
               update={update}
               openPdf={async (f) => view({ name: f.name, url: await db.viewPDF(user.id, f.id) })}
               removePdf={async (f) => put(await db.removeFile(user.id, picked, f.id))}
             />
           </>
-        ) : (
-          <div className="browse">
+        )}
+        <Activity mode={picked ? 'hidden' : 'visible'}>
+          <div className={'browse' + (mode === 9 ? ' browse-map' : '')}>
             <div className="eyebrow">{today()}</div>
             <div className="head">
               <h1>{section}</h1>
@@ -552,7 +578,7 @@ function Desk({ user }: { user: Viewer }) {
                 >
                   <RefreshCw />
                 </button>
-                {mode !== 7 && (
+                {mode !== 7 && !discovering && (
                   <button className="solid" onClick={newItem}>
                     <Plus />
                     {mode === 6 ? 'Nouvel article' : 'Nouvelle fiche'}
@@ -560,16 +586,48 @@ function Desk({ user }: { user: Viewer }) {
                 )}
               </div>
             </div>
+            <Activity mode={mode === 3 && !loading ? 'visible' : 'hidden'}>
+              <Review items={active} go={go} update={update} />
+            </Activity>
             {loading ? (
               <p role="status">Chargement…</p>
-            ) : mode === 5 ? (
+            ) : discovery ? (
+              <>
+                <Activity mode={mode === 8 ? 'visible' : 'hidden'}>
+                  <Research
+                    items={active}
+                    allItems={items}
+                    discovery={discovery}
+                    question={question}
+                    submit={(question) => change({ question })}
+                    go={go}
+                    map={browseMap}
+                    save={bibliography}
+                    importDois={showImport}
+                  />
+                </Activity>
+                {mode === 9 && (
+                  <MindMap
+                    items={active}
+                    discovery={discovery}
+                    focus={focus}
+                    onFocus={(focus) => change({ focus })}
+                    go={go}
+                  />
+                )}
+              </>
+            ) : mode === 3 ? null : mode === 5 ? (
               <Account user={user} items={items} />
-            ) : mode === 3 ? (
-              <Review items={active} go={go} update={update} />
             ) : mode === 7 ? (
-              <Watch entries={items} tab={watchTab} setTab={setWatchTab} go={go} update={update} />
+              <Watch
+                entries={items}
+                tab={watchTab}
+                setTab={(watchTab) => change({ watchTab })}
+                go={go}
+                update={update}
+              />
             ) : mode === 6 ? (
-              <Papers items={active} go={go} create={newItem} edit={edit} />
+              <Papers items={active} go={go} create={newItem} edit={(item) => edit(editable(item))} />
             ) : (
               <>
                 <div className="tools">
@@ -580,20 +638,24 @@ function Desk({ user }: { user: Viewer }) {
                       aria-label="Rechercher"
                       value={query}
                       placeholder="Titre, mot-clé, auteur, année, DOI…"
-                      onChange={(e) => ask(e.target.value)}
+                      onChange={(e) => change({ query: e.target.value }, false)}
                     />
                   </label>
                   <select
                     aria-label="Type de fiche"
                     value={kind}
-                    onChange={(e) => setKind(e.target.value)}
+                    onChange={(e) => change({ kind: e.target.value })}
                   >
                     <option value="">Tous les types</option>
                     {unique(scope.map((v) => v.kind)).map((k) => (
                       <option key={k}>{k}</option>
                     ))}
                   </select>
-                  <select aria-label="Trier" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                  <select
+                    aria-label="Trier"
+                    value={filter}
+                    onChange={(e) => change({ filter: e.target.value })}
+                  >
                     <option value="recent">Plus récentes</option>
                     <option value="alpha">Titre de A à Z</option>
                     <option value="year">Année</option>
@@ -604,7 +666,7 @@ function Desk({ user }: { user: Viewer }) {
                   <select
                     aria-label="Filtrer les lectures"
                     value={reading}
-                    onChange={(e) => byReading(e.target.value)}
+                    onChange={(e) => change({ reading: e.target.value })}
                   >
                     <option value="">Toutes les lectures</option>
                     <option value="queue">À lire</option>
@@ -621,7 +683,7 @@ function Desk({ user }: { user: Viewer }) {
                       </optgroup>
                     )}
                   </select>
-                  <button className="text-action" onClick={() => showImport(true)}>
+                  <button className="text-action" onClick={() => showImport('')}>
                     <FileInput />
                     Importer des DOI<span> ou RIS</span>
                   </button>
@@ -660,9 +722,7 @@ function Desk({ user }: { user: Viewer }) {
                               {inChatSelection(e) && (
                                 <span className="reading-label">Sélection ChatGPT</span>
                               )}
-                              {e.study && (
-                                <span className="reading-label">{studyLabel(e.study)}</span>
-                              )}
+                              {e.study && <span className="reading-label">{studyLabel(e.study)}</span>}
                               {e.reading && (
                                 <span className="reading-label">
                                   {{ queue: 'À lire', reading: 'En cours', read: 'Lu' }[e.reading]}
@@ -710,7 +770,7 @@ function Desk({ user }: { user: Viewer }) {
                     );
                   })}
                 </div>
-                {!importing && !results.length && (
+                {!results.length && (
                   <section className="empty">
                     <BookOpen />
                     <h2>{query || kind || reading ? 'Aucun résultat' : 'Aucune fiche ici'}</h2>
@@ -718,9 +778,7 @@ function Desk({ user }: { user: Viewer }) {
                       <button
                         className="basic"
                         onClick={() => {
-                          ask('');
-                          setKind('');
-                          byReading('');
+                          change({ query: '', kind: '', reading: '' });
                         }}
                       >
                         Effacer les filtres
@@ -735,17 +793,15 @@ function Desk({ user }: { user: Viewer }) {
               </>
             )}
           </div>
-        )}
+        </Activity>
       </main>
-      {importing && (
+      {importing !== null && (
         <ImportRefs
+          initialDois={importing}
           items={items}
-          close={() => {
-            showImport(false);
-            nav(0);
-          }}
+          close={() => showImport(null)}
           openEntry={(id) => {
-            showImport(false);
+            showImport(null);
             go(id);
           }}
           saveBatch={async (entries) => {

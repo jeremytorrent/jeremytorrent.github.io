@@ -1,3 +1,4 @@
+import { questionsFor, isLegacyQuestion } from './questions';
 import Notebook from './Notebook';
 import { PaperSummary } from './Papers';
 import { doiKey } from './references';
@@ -18,6 +19,7 @@ import {
   ListPlus,
   MessagesSquare,
   NotebookPen,
+  Network,
   Pencil,
   Printer,
   Star,
@@ -30,6 +32,7 @@ type Props = {
   items: Entry[];
   back: () => void;
   go: (id: string) => void;
+  map?: (id: string) => void;
   edit: () => void;
   update: (entry: Entry) => Promise<void>;
   openPdf: (file: Entry['files'][number]) => Promise<void>;
@@ -201,9 +204,9 @@ function StudyPanel({
           : !ready &&
             canRequest && (
               <p>
-                Le guide se prépare dès la validation à partir des sources publiques du DOI {doi}.
-                Si tu as activé OpenAI ou Gemini dans « Mon espace », le service choisi analyse ces
-                sources en français. Tes notes et tes PDF restent privés.
+                Le guide se prépare dès la validation à partir des sources publiques du DOI {doi}. Si tu
+                as activé OpenAI ou Gemini dans « Mon espace », le service choisi analyse ces sources en
+                français. Tes notes et tes PDF restent privés.
               </p>
             )}
       </div>
@@ -224,12 +227,23 @@ function StudyPanel({
   );
 }
 
-function ReviewBlock({ question, answer }: { question?: string; answer?: string }) {
+function ReviewBlock({
+  question,
+  answer,
+  kind,
+  evidence,
+}: {
+  question?: string;
+  answer?: string;
+  kind?: string;
+  evidence?: string;
+}) {
   if (!question?.trim() && !answer?.trim()) return null;
   return (
     <section className="rd-review">
-      <h2>Révision</h2>
+      <h2>{kind === 'Mise en situation' ? 'Mise en situation (cas fictif)' : kind || 'Révision'}</h2>
       {question && <p>{emphasis(question)}</p>}
+      {evidence && <blockquote>{evidence}</blockquote>}
       {answer && (
         <details>
           <summary>
@@ -244,7 +258,7 @@ function ReviewBlock({ question, answer }: { question?: string; answer?: string 
   );
 }
 
-export default function Reader({ item, items, back, go, edit, update, openPdf, removePdf }: Props) {
+export default function Reader({ item, items, back, go, map, edit, update, openPdf, removePdf }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -295,7 +309,9 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
       ? item.links.map((link) => doiKey(link.url)).find(Boolean)
       : undefined;
   const archiveLabel = item.archived ? 'Restaurer' : 'Archiver';
-  const review = item.question.trim() || item.answer.trim();
+  const exercises = questionsFor(item);
+  const partial = !isLegacyQuestion(item.question) && !!item.question.trim() !== !!item.answer.trim();
+  const review = exercises.length || partial;
   const byline = [item.authors, item.year].filter(Boolean).join(' · ');
   // On cards already edited by their owner, the analysis stays separate from the original text.
   const extra = item.study?.state === 'ready' ? item.study : undefined;
@@ -388,6 +404,12 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
             <NotebookPen />
             Écrire
           </button>
+          {map && (
+            <button type="button" onClick={() => map(item.id)}>
+              <Network />
+              Carte mentale
+            </button>
+          )}
           <button type="button" onClick={() => void copy('citation')}>
             <Copy />
             Copier la référence
@@ -457,7 +479,6 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
               )}
               {chat.summary && <div className="rd-lead">{emphasis(chat.summary)}</div>}
               {chat.body && prose(chat.body)}
-              <ReviewBlock question={chat.question} answer={chat.answer} />
             </section>
           )}
           {prose(item.body)}
@@ -469,7 +490,6 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
               </h2>
               {extra.summary && <div className="rd-lead">{emphasis(extra.summary)}</div>}
               {extra.body && prose(extra.body)}
-              <ReviewBlock question={extra.question} answer={extra.answer} />
             </section>
           )}
           <section className="rd-notes">
@@ -483,7 +503,10 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
               {item.notes ? 'Modifier mes notes' : 'Ajouter une note'}
             </button>
           </section>
-          <ReviewBlock question={item.question} answer={item.answer} />
+          {partial && <ReviewBlock question={item.question} answer={item.answer} />}
+          {exercises.map((exercise) => (
+            <ReviewBlock key={exercise.question} {...exercise} />
+          ))}
           {!item.body && !item.notes && !review && !sources && (
             <button type="button" className="rd-fill" disabled={busy} onClick={edit}>
               <Pencil />

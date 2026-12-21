@@ -408,3 +408,40 @@ function crossref(data: Work, doi: string) {
     doi,
   });
 }
+
+// Optional discovery is separate from importing. Only the explicitly approved
+// search string leaves the browser. Never use private notes as a remote query.
+export async function searchCrossref(question: string, signal: AbortSignal): Promise<Metadata[]> {
+  const q = question.trim();
+  if (!q || q.length > 500) throw Error('Précise ta recherche en 500 caractères au maximum.');
+  const url = new URL('https://api.crossref.org/works');
+  url.searchParams.set('query.bibliographic', q);
+  url.searchParams.set('filter', 'type:journal-article');
+  url.searchParams.set('rows', '30');
+  url.searchParams.set(
+    'select',
+    'DOI,title,subtitle,author,issued,published,type,container-title,volume,issue,page',
+  );
+  const response = await fetch(url, {
+    signal,
+    redirect: 'error',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+  });
+  if (!response.ok) throw Error('Crossref indisponible');
+  const records = (await response.json())?.message?.items;
+  if (!Array.isArray(records)) throw Error('Réponse Crossref incomplète');
+  const results = new Map<string, Metadata>();
+  for (const record of records.slice(0, 30)) {
+    const doi = typeof record?.DOI === 'string' && doiKey(record.DOI);
+    if (!doi || results.has(doi) || !Array.isArray(record.title) || typeof record.title[0] !== 'string')
+      continue;
+    try {
+      results.set(doi, crossref(record, doi));
+    } catch {
+      // Ignore records with malformed metadata, even if other matches are valid.
+    }
+  }
+  return [...results.values()];
+}

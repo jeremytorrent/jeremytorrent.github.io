@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bold, Heading2, CalendarDays, Maximize2, Minimize2, Quote, X } from 'lucide-react';
+import { useDialogHistory } from './navigation';
 import type { Entry } from './types';
 
 type Props = { item: Entry; update: (entry: Entry) => Promise<void>; close: () => void };
@@ -27,6 +28,7 @@ export default function Notebook({ item, update, close }: Props) {
   const words = text.match(/\S+/gu)?.length ?? 0;
   const emptying = dirty && saved.trim() && !text.trim();
 
+  useDialogHistory(modal);
   useEffect(() => {
     const dialog = modal.current!;
     const overflow = document.body.style.overflow;

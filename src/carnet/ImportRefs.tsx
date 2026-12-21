@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ClipboardPaste, FileUp, X } from 'lucide-react';
 import { empty } from './store';
 import { studyLabel } from './study';
+import { useDialogHistory } from './navigation';
 import type { Entry } from './types';
 import {
   batchSize,
@@ -18,6 +19,7 @@ import {
 import './imports.css';
 
 type Props = {
+  initialDois?: string;
   items: Entry[];
   saveBatch: (entries: Entry[]) => Promise<void>;
   close: () => void;
@@ -26,13 +28,13 @@ type Props = {
 type Row = { entry: Entry; existing?: boolean };
 const num = (n: number, one: string, plural = one + 's') => n + ' ' + (n === 1 ? one : plural);
 
-export default function ImportRefs({ items, saveBatch, close, openEntry }: Props) {
+export default function ImportRefs({ items, saveBatch, close, openEntry, initialDois }: Props) {
   const modal = useRef<HTMLDialogElement>(null),
     picker = useRef<HTMLInputElement>(null),
     doiText = useRef<HTMLTextAreaElement>(null);
   const task = useRef<AbortController | null>(null);
   const [mode, setMode] = useState<'doi' | 'ris'>('doi'),
-    [dois, setDois] = useState(''),
+    [dois, setDois] = useState(initialDois ?? ''),
     [ris, setRis] = useState('');
   const [domain, setDomain] = useState('');
   const [detailed, setDetailed] = useState(true);
@@ -54,7 +56,9 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
   const ready = studies.filter((s) => s === 'ready').length;
   const limited = studies.filter((s) => s === 'limited').length;
   const available = rows.filter((r) => !r.existing && !saved.has(r.entry.id));
-  const doiCount = available.filter(({ entry }) => selected.has(entry.id) && doiKey(entry.links[0]?.url ?? '')).length;
+  const doiCount = available.filter(
+    ({ entry }) => selected.has(entry.id) && doiKey(entry.links[0]?.url ?? ''),
+  ).length;
   const hasDoi = doiCount > 0 || available.some(({ entry }) => doiKey(entry.links[0]?.url ?? ''));
   const inChat = [...saved].filter((id) => live.get(id)?.chatRequest).length;
   const source = mode === 'doi' ? dois : ris;
@@ -79,6 +83,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
     setInfo('');
     setError('');
   };
+  useDialogHistory(modal);
   useEffect(() => {
     const d = modal.current!,
       old = document.body.style.overflow;
@@ -538,8 +543,8 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                 />
                 <label htmlFor="imp-chat">Ajouter ces DOI à ma sélection ChatGPT</label>
                 <small id="imp-chat-info">
-                  Facultatif. Pour les approfondir dans la conversation avec Supabase, écris
-                  « Approfondis ma sélection » après l’import.
+                  Facultatif. Pour les approfondir dans la conversation avec Supabase, écris «
+                  Approfondis ma sélection » après l’import.
                 </small>
               </div>
             )}
@@ -609,8 +614,8 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
               ))}
             {!busy && inChat > 0 && (
               <p role="status" className="imp-info">
-                {inChat} DOI dans ta sélection ChatGPT. Écris « Approfondis ma sélection » dans
-                la conversation avec Supabase.
+                {inChat} DOI dans ta sélection ChatGPT. Écris « Approfondis ma sélection » dans la
+                conversation avec Supabase.
               </p>
             )}
             {saving && rows.length > 100 ? (
@@ -642,7 +647,10 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                         {meta && <small>{meta}</small>}
                         {e.links[0] && <small>{e.links[0].label}</small>}
                         {(existing || added) && e.domain && (
-                          <small>{e.domain}{e.autoDomain ? ' · Classement automatique' : ''}</small>
+                          <small>
+                            {e.domain}
+                            {e.autoDomain ? ' · Classement automatique' : ''}
+                          </small>
                         )}
                         {(existing || added) && (
                           <b>

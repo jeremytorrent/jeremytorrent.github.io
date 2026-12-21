@@ -12,6 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { useDialogHistory } from './navigation';
 import type { Entry, Paper, PaperStage } from './types';
 import { stages } from './Papers';
 
@@ -52,6 +53,7 @@ export default function Editor({ item, items, save, close }: Props) {
     files.length || tags !== item.tags.join(', ') || JSON.stringify(draft) !== JSON.stringify(item),
   );
 
+  useDialogHistory(modal);
   useEffect(() => {
     const dialog = modal.current!;
     const overflow = document.body.style.overflow;
@@ -139,7 +141,9 @@ export default function Editor({ item, items, save, close }: Props) {
   ) => ({
     value: draft[key],
     onChange: (e: { target: { value: string } }) =>
-      patch(key === 'domain' ? { domain: e.target.value, autoDomain: false } : { [key]: e.target.value }),
+      patch(
+        key === 'domain' ? { domain: e.target.value, autoDomain: false } : { [key]: e.target.value },
+      ),
   });
   function updateLink(index: number, change: Partial<Entry['links'][number]>) {
     patch({ links: draft.links.map((v, i) => (i === index ? { ...v, ...change } : v)) });
