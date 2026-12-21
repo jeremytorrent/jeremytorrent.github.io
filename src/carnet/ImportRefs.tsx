@@ -520,8 +520,8 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                   {selected.size >= 20 &&
                     'Un gros lot peut prendre plusieurs heures. Tu peux quitter la page après la confirmation de l’enregistrement.'}{' '}
                   Le guide automatique s’appuie sur les sources publiques. Pour une analyse approfondie
-                  en français, active Gemini dans « Mon espace » avant l’import. Tes notes et PDF restent
-                  privés.
+                  en français, sélectionne ensuite tes articles pour ChatGPT ou active Gemini dans « Mon
+                  espace » avant l’import. Tes notes et PDF restent privés.
                 </small>
               </div>
             )}
@@ -534,8 +534,12 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                   onChange={(e) => setDomain(e.target.value)}
                   maxLength={100}
                   list="import-domains"
-                  placeholder="Choisir ou créer"
+                  placeholder="Automatique pour chaque fiche"
                 />
+                <small>
+                  Laisse ce champ vide pour classer chaque fiche selon son sujet. Un domaine saisi ici
+                  s’applique à tout le lot.
+                </small>
                 <datalist id="import-domains">
                   {Array.from(new Set(items.map((i) => i.domain).filter(Boolean))).map((d) => (
                     <option key={d} value={d} />

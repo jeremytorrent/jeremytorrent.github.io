@@ -394,7 +394,11 @@ export default function Editor({ item, items, save, close }: Props) {
               </label>
               <label>
                 Domaine
-                <input list="ed-domains" {...field('domain')} placeholder="Choisir ou créer" />
+                <input list="ed-domains" {...field('domain')} placeholder="Classement automatique" />
+                <small>
+                  Vide ce champ pour rétablir le classement automatique. Si tu choisis un domaine, il
+                  sera conservé.
+                </small>
               </label>
             </div>
             <datalist id="ed-types">

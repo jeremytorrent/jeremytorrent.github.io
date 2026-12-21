@@ -124,7 +124,8 @@
   border-radius: 0.5rem;
   border: 1px solid var(--line);
 }
-.reader .rd-actions select {
+.reader .rd-actions select,
+.reader .rd-actions button[aria-pressed='true'] {
   cursor: pointer;
   color: var(--leaf);
   background: var(--wash);

@@ -32,7 +32,7 @@ import Security, { Devices } from './Security';
 import Papers from './Papers';
 import Review, { dueCount } from './Review';
 import ImportRefs from './ImportRefs';
-import Reader from './Reader';
+import Reader, { inChatSelection } from './Reader';
 import Editor from './Editor';
 import * as db from './store';
 
@@ -218,8 +218,12 @@ function Desk({ user }: { user: Viewer }) {
     items.filter((v) => !v.archived && v.watch?.state === 'inbox'),
   ];
   const picked = items.find((x) => x.id === selected);
-  const domains = unique(active.map((v) => v.domain));
+  const domainCounts = new Map<string, number>();
+  for (const { domain: name } of active)
+    if (name) domainCounts.set(name, (domainCounts.get(name) ?? 0) + 1);
+  const domains = [...domainCounts.keys()].sort((a, b) => a.localeCompare(b, 'fr'));
   const scope = (groups[mode] || []).filter((x) => !domain || x.domain === domain);
+  const chatCount = scope.filter(inChatSelection).length;
   const terms = clean(query).trim().split(/\s+/).filter(Boolean);
   const searching = !importing && terms.length > 0;
   const index = useMemo(
@@ -242,6 +246,11 @@ function Desk({ user }: { user: Viewer }) {
                   i.kind,
                   i.summary,
                   i.body,
+                  i.chatAnalysis?.summary,
+                  i.chatAnalysis?.body,
+                  i.chatAnalysis?.question,
+                  i.chatAnalysis?.answer,
+                  ...(i.chatAnalysis?.tags || []),
                   i.study?.summary,
                   i.study?.body,
                   i.study?.question,
@@ -264,7 +273,11 @@ function Desk({ user }: { user: Viewer }) {
     .filter(
       (x) =>
         (!kind || x.kind === kind) &&
-        (!reading || x.reading === reading || (x.study && 'study:' + x.study.state === reading)) &&
+        (!reading ||
+          x.reading === reading ||
+          (reading === 'chatgpt' && inChatSelection(x)) ||
+          (reading === 'analysed' && x.chatAnalysis?.state === 'ready') ||
+          (x.study && 'study:' + x.study.state === reading)) &&
         terms.every((t) => index.get(x.id)?.includes(t)),
     )
     .sort((a, b) =>
@@ -404,6 +417,7 @@ function Desk({ user }: { user: Viewer }) {
     }
   }
   async function save(item: Entry, files: File[]) {
+    if (item.chatRequest && !inChatSelection(item)) item = { ...item, chatRequest: undefined };
     const saved = await db.upload(
       item.paper && item.watch ? { ...item, watch: { ...item.watch, state: 'saved' } } : item,
       files,
@@ -477,10 +491,11 @@ function Desk({ user }: { user: Viewer }) {
               <button key={d} className={domain === d ? 'sel' : ''} onClick={() => nav(0, d)}>
                 <Folder />
                 <span>{d}</span>
+                <small>{domainCounts.get(d)}</small>
               </button>
             ))
           ) : (
-            <p>Classe tes fiches par domaine dans l’éditeur.</p>
+            <p>Laisse le domaine vide pour classer tes fiches automatiquement.</p>
           )}
         </nav>
         <div className="side-end">
@@ -588,6 +603,8 @@ function Desk({ user }: { user: Viewer }) {
                     <option value="queue">À lire</option>
                     <option value="reading">En cours</option>
                     <option value="read">Lu</option>
+                    {mode !== 4 && <option value="chatgpt">Sélection ChatGPT ({chatCount})</option>}
+                    <option value="analysed">Analyses ChatGPT</option>
                     {(reading.startsWith('study:') || scope.some((x) => x.study)) && (
                       <optgroup label="Fiches par DOI">
                         <option value="study:queued">En préparation</option>
@@ -629,6 +646,12 @@ function Desk({ user }: { user: Viewer }) {
                             )}
                             {e.summary && <span className="summary">{e.summary}</span>}
                             <span className="words">
+                              {e.chatAnalysis?.state === 'ready' && (
+                                <span className="reading-label">Analyse ChatGPT</span>
+                              )}
+                              {inChatSelection(e) && (
+                                <span className="reading-label">Sélection ChatGPT</span>
+                              )}
                               {e.study && (
                                 <span className="reading-label">
                                   {
@@ -637,7 +660,9 @@ function Desk({ user }: { user: Viewer }) {
                                       ready:
                                         e.study.engine === 'extract' || e.study.engine === 'fallback'
                                           ? 'Guide de lecture'
-                                          : 'Fiche détaillée',
+                                          : e.study.engine === 'chatgpt'
+                                            ? 'Analyse ChatGPT'
+                                            : 'Fiche détaillée',
                                       limited: 'Analyse indisponible',
                                     }[e.study.state]
                                   }

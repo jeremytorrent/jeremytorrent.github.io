@@ -16,7 +16,7 @@ export interface WatchMeta {
   reason: string;
 }
 export interface Study {
-  engine?: 'extract' | 'gemini' | 'fallback';
+  engine?: 'extract' | 'gemini' | 'fallback' | 'chatgpt';
   state: 'queued' | 'ready' | 'limited';
   doi: string;
   ticket: string;
@@ -33,6 +33,8 @@ export interface Study {
 }
 export interface Entry {
   study?: Study;
+  chatAnalysis?: Study;
+  chatRequest?: { doi: string; ticket: string };
   watch?: WatchMeta;
   paper?: Paper;
   reading?: 'queue' | 'reading' | 'read';
@@ -41,6 +43,7 @@ export interface Entry {
   title: string;
   kind: string;
   domain: string;
+  autoDomain?: boolean;
   authors: string;
   year: string;
   summary: string;

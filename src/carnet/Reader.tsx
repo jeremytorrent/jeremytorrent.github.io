@@ -13,6 +13,8 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  ListMinus,
+  ListPlus,
   MessagesSquare,
   NotebookPen,
   Pencil,
@@ -115,6 +117,18 @@ function bibliographicText(item: Entry) {
   return { citation, prompt };
 }
 
+// A saved selection is bound to its DOI, even if the card's links are edited.
+export function inChatSelection(item: Entry) {
+  const doi = item.chatRequest?.doi;
+  return (
+    !!doi &&
+    !item.archived &&
+    !item.watch &&
+    !item.paper &&
+    item.links.some((link) => doiKey(link.url) === doi)
+  );
+}
+
 function StudyPanel({
   item,
   busy,
@@ -156,7 +170,9 @@ function StudyPanel({
                   ? 'Guide de lecture automatique'
                   : study.engine === 'gemini'
                     ? 'Analyse Gemini'
-                    : 'Fiche détaillée',
+                    : study.engine === 'chatgpt'
+                      ? 'Analyse ChatGPT'
+                      : 'Fiche détaillée',
                 basis,
                 date,
               ]
@@ -280,16 +296,23 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
     (e) => e.id !== item.id && (item.related.includes(e.id) || e.related.includes(item.id)),
   );
   const favoriteLabel = item.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris';
+  const selectedForChat = inChatSelection(item);
+  const chat = item.chatAnalysis?.state === 'ready' ? item.chatAnalysis : undefined;
+  const chatDoi =
+    !chat && !item.archived && !item.paper && !item.watch
+      ? item.links.map((link) => doiKey(link.url)).find(Boolean)
+      : undefined;
   const archiveLabel = item.archived ? 'Restaurer' : 'Archiver';
   const review = item.question.trim() || item.answer.trim();
   const byline = [item.authors, item.year].filter(Boolean).join(' · ');
   // On cards already edited by their owner, the analysis stays separate from the original text.
   const extra = item.study?.state === 'ready' ? item.study : undefined;
-  const extraLinks = (extra?.links ?? []).filter(
-    (link) => sourceUrl(link.url)?.protocol === 'https:' && !item.links.some((l) => l.url === link.url),
-  );
-  const links = [...item.links, ...extraLinks];
-  const tags = [...new Set([...item.tags, ...(extra?.tags ?? [])])];
+  const links = [...item.links];
+  for (const link of [...(extra?.links ?? []), ...(chat?.links ?? [])]) {
+    if (sourceUrl(link.url)?.protocol === 'https:' && !links.some((l) => l.url === link.url))
+      links.push(link);
+  }
+  const tags = [...new Set([...item.tags, ...(extra?.tags ?? []), ...(chat?.tags ?? [])])];
   const sources = links.length > 0 || item.files.length > 0;
   const updated =
     item.updated && Number.isFinite(new Date(item.updated).valueOf())
@@ -326,7 +349,9 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
             title={archiveLabel}
             aria-label={archiveLabel}
             disabled={busy}
-            onClick={() => run(() => update({ ...item, archived: !item.archived }))}
+            onClick={() =>
+              run(() => update({ ...item, archived: !item.archived, chatRequest: undefined }))
+            }
           >
             {item.archived ? <ArchiveRestore /> : <Archive />}
             <span>{archiveLabel}</span>
@@ -342,6 +367,7 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
         <div className="rd-meta">
           {item.archived && <b>Archivée</b>}
           {[item.kind, item.domain].filter(Boolean).join(' / ')}
+          {item.autoDomain && item.domain && <small> · Classement automatique</small>}
         </div>
         <h1>{item.title}</h1>
         {byline && <p>{byline}</p>}
@@ -374,10 +400,34 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
             <Copy />
             Copier la référence
           </button>
+          {chatDoi && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={selectedForChat}
+              onClick={() =>
+                run(() =>
+                  update({
+                    ...item,
+                    chatRequest: selectedForChat
+                      ? undefined
+                      : { doi: chatDoi, ticket: crypto.randomUUID() },
+                  }),
+                )
+              }
+            >
+              {selectedForChat ? <ListMinus /> : <ListPlus />}
+              {selectedForChat ? 'Retirer de la sélection ChatGPT' : 'Sélectionner pour ChatGPT'}
+            </button>
+          )}
           <button type="button" onClick={() => void copy('prompt')}>
             <MessagesSquare />
             Copier la consigne pour ChatGPT
           </button>
+        </div>
+        <div className="rd-notice" role="status">
+          {selectedForChat &&
+            'Écris « Approfondis ma sélection » dans notre conversation ChatGPT avec Supabase.'}
         </div>
         <div className="rd-notice" role="status">
           {notice}
@@ -401,6 +451,23 @@ export default function Reader({ item, items, back, go, edit, update, openPdf, r
       </div>
       <div className="rd-grid">
         <div className="rd-article">
+          {chat && (
+            <section className="rd-supplement">
+              <h2>
+                <MessagesSquare />
+                Analyse ChatGPT
+              </h2>
+              <p className="rd-meta">
+                {chat.basis === 'full' ? 'Texte intégral' : 'Résumé uniquement'} · {chat.doi}
+              </p>
+              {!item.links.some((l) => doiKey(l.url) === chat.doi) && (
+                <p role="status">Le DOI de cette fiche a changé depuis l’analyse.</p>
+              )}
+              {chat.summary && <div className="rd-lead">{emphasis(chat.summary)}</div>}
+              {chat.body && prose(chat.body)}
+              <ReviewBlock question={chat.question} answer={chat.answer} />
+            </section>
+          )}
           {prose(item.body)}
           {extra && (extra.summary || extra.body || extra.question || extra.answer) && (
             <section className="rd-supplement">
