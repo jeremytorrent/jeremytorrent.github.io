@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { publicationNotes } from '../src/data/publication-notes.ts';
 
 const root = resolve('dist');
 const origin = 'https://jeremytorrent.com';
@@ -38,6 +39,7 @@ for (const file of htmlFiles) {
   }
   const path = '/' + file.replaceAll('\\', '/').replace(/index\.html$/, '');
   const canonical = origin + path;
+  assert(!/<meta name="robots"[^>]*noindex/i.test(html), `Public page excluded: ${file}`);
   assert(indexed.includes(canonical), `Missing from sitemap: ${canonical}`);
   assert(html.includes(`rel="canonical" href="${canonical}"`), `Wrong canonical: ${file}`);
   assert.equal([...html.matchAll(/<h1(?:\s[^>]+)?>/g)].length, 1, `Expected one H1: ${file}`);
@@ -55,6 +57,9 @@ for (const file of htmlFiles) {
     const person = graph.find((entry) => entry['@type'] === 'Person');
     assert.equal(person?.['@id'], origin + '/#person');
     assert(person.sameAs.includes('https://orcid.org/0000-0003-3545-5788'));
+    assert(person.sameAs.includes('https://swisstalentmonitor.ch/people/jeremy-torrent/'));
+    assert.equal(person.alternateName, 'Jérémy Torrent');
+    assert(html.includes('href="/fr/" lang="fr" hreflang="fr"'), 'No direct link to the French profile');
   }
   for (const [, target] of html.matchAll(/(?:href|src)="(\/(?!\/)[^"]*)"/g)) {
     const { pathname, hash } = new URL(target, origin);
@@ -103,6 +108,30 @@ for (const [file, language, switchPath] of [
 }
 
 const bibliography = read('publications/index.html');
+const research = read('research/index.html');
+const noteDois = new Set();
+const notePaths = new Set();
+for (const { slug, doi } of publicationNotes) {
+  const path = `/publications/${slug}/`;
+  assert(!noteDois.has(doi) && !notePaths.has(path), `Duplicate article: ${doi}`);
+  noteDois.add(doi);
+  notePaths.add(path);
+  const html = read(path.slice(1) + 'index.html');
+  assert(bibliography.includes(`href="${path}"`), `No bibliography link: ${path}`);
+  assert(research.includes(`href="${path}"`), `No research link: ${path}`);
+  assert(html.includes(`name="citation_doi" content="${doi}"`), `Incorrect DOI: ${path}`);
+  assert(html.includes(`href="https://doi.org/${doi}"`), `Missing publisher link: ${path}`);
+  for (const field of ['title', 'publication_date', 'journal_title']) {
+    assert(html.includes(`name="citation_${field}"`), `Missing ${field}: ${path}`);
+  }
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+  const article = graph.find((item) => item['@type'] === 'ScholarlyArticle');
+  assert.equal(article?.identifier?.value, doi);
+  assert.equal(article.url, origin + path);
+  assert.equal(article.author.length, [...html.matchAll(/name="citation_author"/g)].length);
+  assert.equal(article.author.filter((author) => author['@id'] === origin + '/#person').length, 1);
+}
+console.log(`Verified ${noteDois.size} research notes, their authors, DOIs and internal links.`);
 const rows = [...bibliography.matchAll(/data-work-type="[^"]+"/g)].length;
 const citations = [...bibliography.matchAll(/<summary>APA 7 reference<\/summary>/g)].length;
 const doiLinks = [...bibliography.matchAll(/>DOI (10\.[^<]+)<\/a>/g)].map((match) => match[1]);
