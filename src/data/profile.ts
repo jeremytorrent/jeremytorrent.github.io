@@ -3,6 +3,7 @@ const affiliationFr = 'HE-Arc, HES-SO Haute école spécialisée de Suisse occid
 
 export const profile = {
   name: 'Jeremy Torrent',
+  alternateName: 'Jérémy Torrent',
   orcid: '0000-0003-3545-5788',
   field: 'Sport management and governance',
   affiliation,
@@ -24,6 +25,7 @@ export const profile = {
     { label: 'ResearchGate', url: 'https://www.researchgate.net/profile/Jeremy-Torrent' },
     { label: 'Web of Science', url: 'https://www.webofscience.com/wos/author/record/QSO-7333-2026' },
     { label: 'LinkedIn', url: 'https://ch.linkedin.com/in/jeremy-torrent' },
+    { label: 'STOM', url: 'https://swisstalentmonitor.ch/people/jeremy-torrent/' },
   ],
 };
 

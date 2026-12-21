@@ -22,10 +22,11 @@ export function pageGraph(
       '@type': 'Person',
       '@id': personId,
       name: profile.name,
+      alternateName: profile.alternateName,
       url: site.href,
       description: isFrench ? description : profile.bio,
       jobTitle: profile.role,
-      affiliation: { '@type': 'Organization', name: profile.affiliation },
+      affiliation: { '@type': 'Organization', name: isFrench ? profile.affiliationFr : profile.affiliation },
       identifier: { '@type': 'PropertyValue', propertyID: 'ORCID', value: profile.orcid },
       image: new URL(profile.portrait.path, site).href,
       sameAs: profile.profiles.map(({ url }) => url),
@@ -107,13 +108,18 @@ export function pageGraph(
       datePublished: isoDate(work.published),
       inLanguage: work.language ?? 'en',
       author: work.authors.map((person) => {
-        const isSiteAuthor = person.orcid === profile.orcid;
+        // Some publishers omit ORCID even on these manually curated article pages.
+        const name = displayAuthor(person);
+        const isSiteAuthor = person.orcid
+          ? person.orcid === profile.orcid
+          : name === profile.name || name === profile.alternateName;
+        const orcid = isSiteAuthor ? profile.orcid : person.orcid;
         return {
           '@type': 'Person',
           '@id': isSiteAuthor ? personId : undefined,
-          name: displayAuthor(person),
+          name,
           url: isSiteAuthor ? new URL(profilePaths.en, site).href : undefined,
-          sameAs: person.orcid ? `https://orcid.org/${person.orcid}` : undefined,
+          sameAs: orcid ? `https://orcid.org/${orcid}` : undefined,
         };
       }),
       isPartOf: work.venue ? { '@type': 'Periodical', name: work.venue } : undefined,

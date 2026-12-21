@@ -5,11 +5,12 @@ import { publicationPages } from '../lib/publications';
 
 const profile = 'src/data/profile.ts';
 const career = 'src/components/Career.astro';
-const bibliography = ['src/data/publications.json', 'src/data/publications.config.json'];
+const notes = 'src/data/publication-notes.ts';
+const bibliography = ['src/data/publications.json', 'src/data/publications.config.json', notes];
 const contentSources: Record<string, string[]> = {
   '/': ['src/pages/index.astro', profile, ...bibliography],
   '/fr/': ['src/pages/fr/index.astro', profile, career, ...bibliography],
-  '/research/': ['src/pages/research.astro', profile, 'src/components/StomFeature.astro'],
+  '/research/': ['src/pages/research.astro', profile, 'src/components/StomFeature.astro', notes],
   '/publications/': ['src/pages/publications/index.astro', 'src/components/PublicationEntry.astro', ...bibliography],
   '/about/': ['src/pages/about.astro', profile, career, 'src/data/peer-reviews.json'],
   '/contact/': ['src/pages/contact.astro', profile],

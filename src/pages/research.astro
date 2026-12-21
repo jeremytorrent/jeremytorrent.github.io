@@ -20,10 +20,15 @@ const learning = publicationLinks([
   { doi: '10.1080/13573322.2026.2697321', label: 'Learning under constraint' },
   { doi: '10.1080/13573322.2026.2681808', label: 'Epistemic authority in youth sport' },
   { doi: '10.1080/13573322.2026.2741265', label: 'Video as a mediational ecology' },
+  { doi: '10.1080/13573322.2026.2774368', label: 'Athlete voice in development reviews' },
+]);
+const health = publicationLinks([
+  { doi: '10.3390/app16188951', label: 'Stride-to-stride variation in human gait' },
+  { doi: '10.1016/j.resplu.2026.101400', label: 'The French Intent-to-Aid survey' },
 ]);
 ---
 <Base
-  title="Research | Jeremy Torrent"
+  title="Sport Governance and Decision-Making Research | Jeremy Torrent"
   description="Explore Jeremy Torrent’s research on sport governance, organisational decision-making and how sport organisations allocate opportunities under uncertainty."
 >
   <div class="page-intro">
@@ -64,6 +69,18 @@ const learning = publicationLinks([
       </ul>}
     </div>
   </section>
+
+  {health.length > 0 && <section class="section-row" id="health" aria-labelledby="health-title">
+    <div class="section-label">
+      <h2 id="health-title">Health and movement research</h2>
+    </div>
+    <div class="prose">
+      <p>In two collaborations at HE-Arc, my co-authors and I examined what changes in walking patterns tell us about gait and how to measure willingness to help after CPR training.</p>
+      <ul class="text-links">
+        {health.map(({ path, label }) => <li><a href={path}>{label}</a></li>)}
+      </ul>
+    </div>
+  </section>}
 
   <div class="project-section">
     <div class="prose">
