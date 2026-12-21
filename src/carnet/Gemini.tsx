@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { readerStatus, setReader, type ReaderProvider } from './store';
+import { readerStatus, setReader, ReaderSetupError, type ReaderProvider } from './store';
 import './gemini.css';
 
 const names = { openai: 'OpenAI', gemini: 'Gemini' };
@@ -33,9 +33,12 @@ function KeyForm() {
     if (busy || active === undefined || !field.current) return;
     if (remove && !window.confirm('Retirer la clé de la bibliothèque et conserver les fiches ?')) return;
     const value = remove ? null : field.current.value.trim();
-    field.current.value = '';
     setError('');
     setMessage('');
+    if (value !== null && (value.length < 25 || value.length > 512 || /[^a-zA-Z0-9_.-]|\.\.\./.test(value))) {
+      setError('Clé incomplète ou mal copiée. Copie la valeur entière dès sa création, avant de fermer la fenêtre.');
+      return;
+    }
     if (value !== null && (!value || openai !== value.startsWith('sk-'))) {
       setError('Vérifie que la clé correspond bien à ' + names[provider] + '.');
       return;
@@ -44,17 +47,22 @@ function KeyForm() {
     try {
       const enabled = await setReader(provider, value);
       if (enabled === remove) throw Error();
+      if (field.current) field.current.value = '';
       setActive(enabled ? provider : null);
       setMessage(
         enabled
           ? names[provider] + ' est activé pour tes prochains imports de DOI.'
           : 'Clé retirée. Pour la révoquer, supprime-la aussi chez ' + names[provider] + '.',
       );
-    } catch {
+    } catch (err) {
+      if (err instanceof ReaderSetupError) {
+        setError(err.message);
+        return;
+      }
       setError(
         remove
           ? 'Retrait non confirmé. Vérifie ta connexion.'
-          : 'Activation non confirmée. Vérifie ta clé et l’accès du projet au modèle.',
+          : 'Activation non confirmée. Vérifie ta connexion et réessaie.',
       );
     } finally {
       setBusy(null);
@@ -100,17 +108,26 @@ function KeyForm() {
         ))}
       </div>
       {openai ? (
-        <p>
-          <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">
-            Créer une clé API OpenAI
-          </a>{' '}
-          pour GPT-5.4 mini. L’API utilise les crédits de ton projet OpenAI et peut générer
-          des frais pour chaque DOI. Vérifie ton{' '}
-          <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">
-            solde
-          </a>{' '}
-          avant un import groupé. Le modèle n’a pas accès à tes conversations ChatGPT.
-        </p>
+        <>
+          <p>
+            Sur la page{' '}
+            <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">
+              API Keys
+            </a>, clique sur « Create new secret key », puis sur « Copy » avant de fermer
+            la fenêtre. Si tu vois seulement la clé masquée et que tu n’as pas gardé la clé complète,
+            crée-en une nouvelle.
+          </p>
+          <p>
+            GPT-5.4 mini utilise les crédits API de ton projet. Vérifie si ton{' '}
+            <a href="https://chatgpt.com/settings/billing" target="_blank" rel="noopener noreferrer">
+              abonnement ChatGPT
+            </a>{' '}
+            inclut des crédits, puis contrôle le{' '}
+            <a href="https://platform.openai.com/settings/organization/billing/credit-grants" target="_blank" rel="noopener noreferrer">
+              montant accordé
+            </a>. Chaque analyse peut entraîner des frais une fois ces crédits épuisés.
+          </p>
+        </>
       ) : (
         <p>
           Crée une clé dans{' '}

@@ -324,6 +324,7 @@ export async function lastWatch() {
 }
 
 export type ReaderProvider = 'openai' | 'gemini';
+export class ReaderSetupError extends Error {}
 export async function readerStatus(provider: ReaderProvider): Promise<boolean> {
   const op = provider === 'openai' ? 'openai_status' : 'status';
   const { data, error } = await db.rpc('library_reader_option', { op, credential: null });
@@ -353,6 +354,14 @@ export async function setReader(provider: ReaderProvider, value: string | null):
     },
     body: JSON.stringify({ provider, credential: value }),
   });
-  if (response.status !== 204) throw Error('Vérification impossible.');
+  if (response.status === 422)
+    throw new ReaderSetupError(
+      provider === 'openai'
+        ? 'OpenAI a refusé la vérification. Vérifie la clé, la permission de lire les modèles et l’accès à GPT-5.4 mini.'
+        : 'Google a refusé la vérification. Vérifie ta clé et l’accès du projet à Gemini.',
+    );
+  if (response.status === 401 || response.status === 403)
+    throw new ReaderSetupError('Le serveur n’a pas pu enregistrer la clé. Vérifie ta session et réessaie.');
+  if (response.status !== 204) throw new ReaderSetupError('Vérification indisponible. Réessaie dans un instant.');
   return await readerStatus(provider);
 }
