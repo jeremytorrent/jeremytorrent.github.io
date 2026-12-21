@@ -203,7 +203,7 @@ export async function recentStudies(after: number, signal: AbortSignal) {
     const { data, error } = await table()
       .select(columns)
       .gt('updated', after)
-      .in('data->study->>state', ['ready', 'limited'])
+      .or('data->study->>state.in.(ready,limited),data->chatAnalysis->>state.eq.ready')
       .order('updated')
       .order('id')
       .range(rows.length, rows.length + 99)
@@ -231,7 +231,7 @@ export async function insertReferences(entries: Entry[]): Promise<Entry[]> {
     return entry;
   });
 }
-export async function write(item: Entry, prior?: Entry): Promise<Entry> {
+export async function write(item: Entry, prior?: Entry, retries = 2): Promise<Entry> {
   const { id, created, updated, ...data } = item;
   if (JSON.stringify(data).length > 600000) throw Error('Cette fiche est trop longue.');
   const q = updated
@@ -239,11 +239,19 @@ export async function write(item: Entry, prior?: Entry): Promise<Entry> {
     : table().insert({ id, data });
   const res = await q.select(columns).maybeSingle();
   if (res.error) throw Error('Enregistrement impossible. Vérifie ta connexion, puis réessaie.');
-  if (!res.data && prior?.study?.state === 'queued' && item.notes !== prior.notes) {
+  if (
+    !res.data &&
+    retries > 0 &&
+    prior &&
+    (prior.study?.state === 'queued' || prior.chatRequest) &&
+    item.notes !== prior.notes
+  ) {
     const current = await table().select(columns).eq('id', id).maybeSingle();
     if (!current.error && current.data) {
-      const note = mergeNote(prior, item, unpack(current.data as Row));
-      if (note) return write(note);
+      // A guide and a separate ChatGPT delivery can both land during one save.
+      const latest = unpack(current.data as Row);
+      const note = mergeNote(prior, item, latest);
+      if (note) return write(note, latest, retries - 1);
     }
   }
   if (!res.data) throw Error(stale);
@@ -315,14 +323,17 @@ export async function lastWatch() {
   return (data?.[0] || null) as { run_day: string; added: number } | null;
 }
 
-export async function geminiStatus(): Promise<boolean> {
-  const { data, error } = await db.rpc('library_reader_option', { op: 'status', credential: null });
+export type ReaderProvider = 'openai' | 'gemini';
+export async function readerStatus(provider: ReaderProvider): Promise<boolean> {
+  const op = provider === 'openai' ? 'openai_status' : 'status';
+  const { data, error } = await db.rpc('library_reader_option', { op, credential: null });
   if (error || typeof data !== 'boolean') throw Error('Vérification indisponible.');
   return data;
 }
-export async function setGemini(value: string | null): Promise<boolean> {
+export async function setReader(provider: ReaderProvider, value: string | null): Promise<boolean> {
   if (value === null) {
-    const { data, error } = await db.rpc('library_reader_option', { op: 'delete', credential: null });
+    const op = provider === 'openai' ? 'openai_delete' : 'delete';
+    const { data, error } = await db.rpc('library_reader_option', { op, credential: null });
     if (error || typeof data !== 'boolean') throw Error('Retrait non confirmé.');
     return data;
   }
@@ -340,8 +351,8 @@ export async function setGemini(value: string | null): Promise<boolean> {
       apikey: key,
       Authorization: 'Bearer ' + data.session.access_token,
     },
-    body: JSON.stringify({ credential: value }),
+    body: JSON.stringify({ provider, credential: value }),
   });
   if (response.status !== 204) throw Error('Vérification impossible.');
-  return await geminiStatus();
+  return await readerStatus(provider);
 }

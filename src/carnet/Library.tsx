@@ -24,10 +24,10 @@ import {
   NotebookPen,
 } from 'lucide-react';
 import type { Entry, WatchState } from './types';
-import { delivered } from './study';
+import { delivered, studyLabel } from './study';
 import Watch, { WatchDetail } from './Watch';
 import Gate from './Gate';
-import Gemini from './Gemini';
+import ReaderSettings from './Gemini';
 import Security, { Devices } from './Security';
 import Papers from './Papers';
 import Review, { dueCount } from './Review';
@@ -132,7 +132,7 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
   return (
     <div className="account">
       <Devices onAssurance={setElevated} />
-      <Gemini elevated={elevated} />
+      <ReaderSettings elevated={elevated} />
       <h2>Fichiers privés</h2>
       <p>{labelSize(used)} sur 1 Go de PDF joints aux fiches, archives comprises.</p>
       <progress value={used} max={db.cap} />
@@ -191,7 +191,7 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
 function Desk({ user }: { user: Viewer }) {
   const [items, setItems] = useState<Entry[]>([]),
     [loading, load] = useState(true);
-  const [mode, setMode] = useState(0),
+  const [mode, setMode] = useState<number>(() => (location.hash === '#analyse-doi' ? 5 : 0)),
     [domain, setDomain] = useState(''),
     [kind, setKind] = useState(''),
     [query, ask] = useState('');
@@ -277,6 +277,7 @@ function Desk({ user }: { user: Viewer }) {
           x.reading === reading ||
           (reading === 'chatgpt' && inChatSelection(x)) ||
           (reading === 'analysed' && x.chatAnalysis?.state === 'ready') ||
+          (reading === 'openai' && x.study?.state === 'ready' && x.study.engine === 'openai') ||
           (x.study && 'study:' + x.study.state === reading)) &&
         terms.every((t) => index.get(x.id)?.includes(t)),
     )
@@ -290,6 +291,7 @@ function Desk({ user }: { user: Viewer }) {
             : a.title.localeCompare(b.title, 'fr'),
     );
   function nav(n: number, d = '') {
+    if (n !== 5 && location.hash === '#analyse-doi') history.replaceState(null, '', location.pathname + location.search);
     setMode(n);
     if (n === 7) setWatchTab('inbox');
     setDomain(d);
@@ -330,8 +332,9 @@ function Desk({ user }: { user: Viewer }) {
     () => items.filter((e) => !e.archived && !e.watch && !e.paper && e.study?.state === 'queued'),
     [items],
   );
-  const getPending = useEffectEvent(() => pending);
-  const follow = !draft && !loading && pending.length > 0;
+  const chatPending = useMemo(() => items.filter(inChatSelection), [items]);
+  const getPending = useEffectEvent(() => [...pending, ...chatPending]);
+  const follow = !draft && !loading && (pending.length > 0 || chatPending.length > 0);
   useEffect(() => {
     if (!follow) return;
     const controller = new AbortController();
@@ -394,7 +397,11 @@ function Desk({ user }: { user: Viewer }) {
     };
   }, [follow]);
   function put(item: Entry) {
-    setItems((all) => [item, ...all.filter((x) => x.id !== item.id)]);
+    setItems((all) => {
+      // A background delivery can arrive before an earlier save returns.
+      if (all.some((x) => x.id === item.id && x.updated > item.updated)) return all;
+      return [item, ...all.filter((x) => x.id !== item.id)];
+    });
   }
   async function update(item: Entry) {
     put(
@@ -605,6 +612,7 @@ function Desk({ user }: { user: Viewer }) {
                     <option value="read">Lu</option>
                     {mode !== 4 && <option value="chatgpt">Sélection ChatGPT ({chatCount})</option>}
                     <option value="analysed">Analyses ChatGPT</option>
+                    <option value="openai">Analyses OpenAI</option>
                     {(reading.startsWith('study:') || scope.some((x) => x.study)) && (
                       <optgroup label="Fiches par DOI">
                         <option value="study:queued">En préparation</option>
@@ -653,20 +661,7 @@ function Desk({ user }: { user: Viewer }) {
                                 <span className="reading-label">Sélection ChatGPT</span>
                               )}
                               {e.study && (
-                                <span className="reading-label">
-                                  {
-                                    {
-                                      queued: 'En préparation',
-                                      ready:
-                                        e.study.engine === 'extract' || e.study.engine === 'fallback'
-                                          ? 'Guide de lecture'
-                                          : e.study.engine === 'chatgpt'
-                                            ? 'Analyse ChatGPT'
-                                            : 'Fiche détaillée',
-                                      limited: 'Analyse indisponible',
-                                    }[e.study.state]
-                                  }
-                                </span>
+                                <span className="reading-label">{studyLabel(e.study)}</span>
                               )}
                               {e.reading && (
                                 <span className="reading-label">

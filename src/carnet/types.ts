@@ -16,7 +16,7 @@ export interface WatchMeta {
   reason: string;
 }
 export interface Study {
-  engine?: 'extract' | 'gemini' | 'fallback' | 'chatgpt';
+  engine?: 'extract' | 'gemini' | 'fallback' | 'chatgpt' | 'openai';
   state: 'queued' | 'ready' | 'limited';
   doi: string;
   ticket: string;

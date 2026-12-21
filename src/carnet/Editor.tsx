@@ -138,7 +138,8 @@ export default function Editor({ item, items, save, close }: Props) {
       | 'answer',
   ) => ({
     value: draft[key],
-    onChange: (e: { target: { value: string } }) => patch({ [key]: e.target.value }),
+    onChange: (e: { target: { value: string } }) =>
+      patch(key === 'domain' ? { domain: e.target.value, autoDomain: false } : { [key]: e.target.value }),
   });
   function updateLink(index: number, change: Partial<Entry['links'][number]>) {
     patch({ links: draft.links.map((v, i) => (i === index ? { ...v, ...change } : v)) });
@@ -392,14 +393,27 @@ export default function Editor({ item, items, save, close }: Props) {
                 Type
                 <input list="ed-types" {...field('kind')} placeholder="Note" />
               </label>
-              <label>
-                Domaine
-                <input list="ed-domains" {...field('domain')} placeholder="Classement automatique" />
+              <div>
+                <label>
+                  Domaine
+                  <input list="ed-domains" {...field('domain')} placeholder="Classement automatique" />
+                </label>
                 <small>
-                  Vide ce champ pour rétablir le classement automatique. Si tu choisis un domaine, il
-                  sera conservé.
+                  {draft.autoDomain && draft.domain ? (
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={() => patch({ autoDomain: false })}
+                    >
+                      Garder ce domaine
+                    </button>
+                  ) : draft.domain.trim() ? (
+                    'Domaine manuel. Vide le champ pour rétablir le classement automatique.'
+                  ) : (
+                    'La bibliothèque choisira le domaine à l’enregistrement.'
+                  )}
                 </small>
-              </label>
+              </div>
             </div>
             <datalist id="ed-types">
               {distinct([

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ClipboardPaste, FileUp, X } from 'lucide-react';
 import { empty } from './store';
+import { studyLabel } from './study';
 import type { Entry } from './types';
 import {
   batchSize,
@@ -35,6 +36,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
     [ris, setRis] = useState('');
   const [domain, setDomain] = useState('');
   const [detailed, setDetailed] = useState(true);
+  const [selectChat, setSelectChat] = useState(false);
   const [rows, setRows] = useState<Row[]>([]),
     [selected, setSelected] = useState(new Set<string>()),
     [saved, setSaved] = useState(new Set<string>());
@@ -52,6 +54,9 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
   const ready = studies.filter((s) => s === 'ready').length;
   const limited = studies.filter((s) => s === 'limited').length;
   const available = rows.filter((r) => !r.existing && !saved.has(r.entry.id));
+  const doiCount = available.filter(({ entry }) => selected.has(entry.id) && doiKey(entry.links[0]?.url ?? '')).length;
+  const hasDoi = doiCount > 0 || available.some(({ entry }) => doiKey(entry.links[0]?.url ?? ''));
+  const inChat = [...saved].filter((id) => live.get(id)?.chatRequest).length;
   const source = mode === 'doi' ? dois : ris;
   const [missing, setMissing] = useState<string[]>([]);
   const [fraction, setFraction] = useState(0);
@@ -66,6 +71,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
   const reset = mode === 'doi' ? setDois : setRis;
   const clear = () => {
     setMissing([]);
+    setSelectChat(false);
     setFraction(0);
     setRows([]);
     setSaved(new Set());
@@ -286,9 +292,10 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
         let bytes = 0;
         while (i + batch.length < chosen.length && batch.length < 50) {
           const entry = chosen[i + batch.length].entry;
-          const doi = mode === 'doi' && detailed ? doiKey(entry.links[0]?.url ?? '') : '';
+          const doi = doiKey(entry.links[0]?.url ?? '');
           const record = { ...entry, domain: domain.trim() };
-          if (doi)
+          if (doi && selectChat) record.chatRequest = { doi, ticket: crypto.randomUUID() };
+          if (doi && detailed)
             record.study = {
               state: 'queued',
               doi,
@@ -503,7 +510,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
           </fieldset>
         ) : (
           <>
-            {available.length > 0 && mode === 'doi' && (
+            {hasDoi && (
               <div className="imp-study">
                 <input
                   id="imp-details"
@@ -513,15 +520,26 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                   disabled={busy}
                   aria-describedby="imp-study-info"
                 />
-                <label htmlFor="imp-details">Préparer les fiches de lecture dès l’import</label>
+                <label htmlFor="imp-details">Préparer les fiches dès l’import ({doiCount} DOI)</label>
                 <small id="imp-study-info">
-                  La préparation commence dès l’import. Pour plusieurs DOI, les fiches se créent
-                  successivement.{' '}
-                  {selected.size >= 20 &&
-                    'Un gros lot peut prendre plusieurs heures. Tu peux quitter la page après la confirmation de l’enregistrement.'}{' '}
-                  Le guide automatique s’appuie sur les sources publiques. Pour une analyse approfondie
-                  en français, sélectionne ensuite tes articles pour ChatGPT ou active Gemini dans « Mon
-                  espace » avant l’import. Tes notes et PDF restent privés.
+                  Avec une clé active dans « Mon espace », OpenAI ou Gemini analyse chaque source
+                  publique disponible. Des frais par DOI peuvent s’appliquer. Sans clé, tu reçois un
+                  guide de lecture. Tes notes et tes PDF privés restent dans la bibliothèque.{' '}
+                  {doiCount >= 20 &&
+                    'Un gros lot peut prendre plusieurs heures. Tu peux quitter la page après confirmation de l’enregistrement.'}
+                </small>
+                <input
+                  id="imp-chat"
+                  type="checkbox"
+                  checked={selectChat}
+                  onChange={(e) => setSelectChat(e.target.checked)}
+                  disabled={busy}
+                  aria-describedby="imp-chat-info"
+                />
+                <label htmlFor="imp-chat">Ajouter ces DOI à ma sélection ChatGPT</label>
+                <small id="imp-chat-info">
+                  Facultatif. Pour les approfondir dans la conversation avec Supabase, écris
+                  « Approfondis ma sélection » après l’import.
                 </small>
               </div>
             )}
@@ -538,7 +556,7 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                 />
                 <small>
                   Laisse ce champ vide pour classer chaque fiche selon son sujet. Un domaine saisi ici
-                  s’applique à tout le lot.
+                  s’applique à tout le lot et restera prioritaire après l’analyse.
                 </small>
                 <datalist id="import-domains">
                   {Array.from(new Set(items.map((i) => i.domain).filter(Boolean))).map((d) => (
@@ -589,6 +607,12 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                   </p>
                 )
               ))}
+            {!busy && inChat > 0 && (
+              <p role="status" className="imp-info">
+                {inChat} DOI dans ta sélection ChatGPT. Écris « Approfondis ma sélection » dans
+                la conversation avec Supabase.
+              </p>
+            )}
             {saving && rows.length > 100 ? (
               <p className="imp-info">
                 Laisse cette fenêtre ouverte pendant l’enregistrement. Tu peux arrêter après le lot en
@@ -617,14 +641,13 @@ export default function ImportRefs({ items, saveBatch, close, openEntry }: Props
                         {e.title}
                         {meta && <small>{meta}</small>}
                         {e.links[0] && <small>{e.links[0].label}</small>}
+                        {(existing || added) && e.domain && (
+                          <small>{e.domain}{e.autoDomain ? ' · Classement automatique' : ''}</small>
+                        )}
                         {(existing || added) && (
                           <b>
                             {e.study && !e.archived
-                              ? {
-                                  queued: 'En préparation',
-                                  ready: 'Fiche prête',
-                                  limited: 'Analyse indisponible',
-                                }[e.study.state]
+                              ? studyLabel(e.study)
                               : added
                                 ? 'Ajoutée'
                                 : e.archived

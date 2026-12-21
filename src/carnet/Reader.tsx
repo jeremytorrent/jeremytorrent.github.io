@@ -1,6 +1,7 @@
 import Notebook from './Notebook';
 import { PaperSummary } from './Papers';
 import { doiKey } from './references';
+import { studyLabel } from './study';
 
 import { useState, type ReactNode } from 'react';
 import {
@@ -122,6 +123,7 @@ export function inChatSelection(item: Entry) {
   const doi = item.chatRequest?.doi;
   return (
     !!doi &&
+    !item.chatAnalysis &&
     !item.archived &&
     !item.watch &&
     !item.paper &&
@@ -165,17 +167,7 @@ function StudyPanel({
         <div className="rd-study-heading">
           {queued ? <Clock /> : <BookOpen />}
           {ready
-            ? [
-                guide
-                  ? 'Guide de lecture automatique'
-                  : study.engine === 'gemini'
-                    ? 'Analyse Gemini'
-                    : study.engine === 'chatgpt'
-                      ? 'Analyse ChatGPT'
-                      : 'Fiche détaillée',
-                basis,
-                date,
-              ]
+            ? [guide ? 'Guide de lecture automatique' : studyLabel(study), basis, date]
                 .filter(Boolean)
                 .join(' · ')
             : queued
@@ -186,8 +178,8 @@ function StudyPanel({
         </div>
         {guide && (
           <p>
-            {study.engine === 'fallback' ? 'Gemini est indisponible. ' : ''}Ce guide relève les éléments
-            repérables dans la source. Les extraits restent dans leur langue d’origine.
+            {study.engine === 'fallback' ? 'L’analyse IA est indisponible. ' : ''}Ce guide relève les
+            éléments repérables dans la source. Les extraits restent dans leur langue d’origine.
           </p>
         )}
         {changed && (
@@ -209,9 +201,9 @@ function StudyPanel({
           : !ready &&
             canRequest && (
               <p>
-                Le guide se prépare dès la validation à partir des sources publiques du DOI {doi}. Si tu
-                as activé Gemini dans « Mon espace », il rédige une analyse en français. Tes notes et tes
-                PDF restent privés.
+                Le guide se prépare dès la validation à partir des sources publiques du DOI {doi}.
+                Si tu as activé OpenAI ou Gemini dans « Mon espace », le service choisi analyse ces
+                sources en français. Tes notes et tes PDF restent privés.
               </p>
             )}
       </div>

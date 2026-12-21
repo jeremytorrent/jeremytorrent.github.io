@@ -1,14 +1,38 @@
-import type { Entry } from './types';
+import type { Entry, Study } from './types';
+
+export function studyLabel(study: Study) {
+  if (study.state === 'queued') return 'En préparation';
+  if (study.state === 'limited') return 'Analyse indisponible';
+  switch (study.engine) {
+    case 'openai':
+      return 'Analyse OpenAI';
+    case 'chatgpt':
+      return 'Analyse ChatGPT';
+    case 'gemini':
+      return 'Analyse Gemini';
+    case 'extract':
+    case 'fallback':
+      return 'Guide de lecture';
+    default:
+      return 'Fiche détaillée';
+  }
+}
 
 // A result has to match the request that is still open on this exact entry.
 export function delivered(prior: Entry, current: Entry) {
-  return (
-    prior.id === current.id &&
-    current.updated > prior.updated &&
+  if (prior.id !== current.id || current.updated <= prior.updated) return false;
+  const study =
     prior.study?.state === 'queued' &&
     (current.study?.state === 'ready' || current.study?.state === 'limited') &&
     prior.study.ticket === current.study.ticket &&
-    prior.study.doi === current.study.doi
+    prior.study.doi === current.study.doi;
+  return (
+    study ||
+    (!!prior.chatRequest &&
+      !current.chatRequest &&
+      current.chatAnalysis?.state === 'ready' &&
+      prior.chatRequest.ticket === current.chatAnalysis.ticket &&
+      prior.chatRequest.doi === current.chatAnalysis.doi)
   );
 }
 
