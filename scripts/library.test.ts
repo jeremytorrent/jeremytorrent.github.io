@@ -105,7 +105,7 @@ test('DataCite is used after a Crossref miss and directly for Zenodo deposits', 
   const result = await lookupDOI('10.1000/article', controller.signal);
   assert.equal(result.summary, 'Summary');
   assert.equal(result.year, '2025');
-  assert.equal(result.kind, 'Prépublication');
+  assert.equal(result.kind, 'Preprint');
   assert.equal(result.authors, 'A. Writer');
   await lookupDOI('10.5281/zenodo.9999', controller.signal);
   controller.abort();
@@ -161,12 +161,12 @@ test('Accept 2000 unique pasted DOIs and 2000 RIS entries, reject a 2001st', () 
   const ids = Array.from({ length: 2000 }, (_, i) => '10.1234/entry-' + i);
   const input = ids.join('\n') + '\nDOI: 10.1234/ENTRY-45\nhttps://doi.org/10.1234/entry-1999';
   assert.deepEqual(extractDOIs(input), { ids, repeated: 2, ignored: 0 });
-  assert.throws(() => doiInput(input + '\n10.1234/entry-2000'), /2000 DOI/);
+  assert.throws(() => doiInput(input + '\n10.1234/entry-2000'), /2,000 unique DOIs/);
   const ris = ids.map((id) => 'TY  - JOUR\nTI  - Paper ' + id + '\nDO  - ' + id + '\nER  -\n').join('');
   const { results } = fromRIS(ris);
   assert.equal(results.length, 2000);
   assert.equal(results.at(-1)?.links[0]?.label, ids[1999]);
-  assert.throws(() => fromRIS(ris + 'TY  - JOUR\nTI  - Another paper\nER  -\n'), /2000 références/);
+  assert.throws(() => fromRIS(ris + 'TY  - JOUR\nTI  - Another paper\nER  -\n'), /2,000 references/);
 });
 
 test('Batch lookup sends canonical DOIs only and matches only verified works, irrespective of order', async (t) => {
@@ -226,7 +226,7 @@ test('Batch requests stay short and preserve retry behavior on errors and aborts
   assert.equal((await lookupBatch(ids, controller.signal)).size, 0);
   status = 429;
   await assert.rejects(lookupBatch(ids, controller.signal), /429/);
-  await assert.rejects(lookupBatch([...ids, '10.9999/extra'], controller.signal), /trop grand/);
+  await assert.rejects(lookupBatch([...ids, '10.9999/extra'], controller.signal), /Too many DOIs in this batch/);
   controller.abort();
   await assert.rejects(lookupBatch(ids, controller.signal), { name: 'AbortError' });
   assert.equal(network.mock.callCount(), 2);
