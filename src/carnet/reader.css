@@ -135,6 +135,51 @@
   margin-top: 0.55rem;
   font-size: 0.92rem;
 }
+.reader .rd-study {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  margin-top: 1.2rem;
+  border-radius: 0.65rem;
+  padding: 1rem 1.1rem;
+  background: var(--wash);
+  font: 400 0.92rem/1.5 var(--sans);
+}
+.reader .rd-study.done {
+  padding: 0;
+  background: transparent;
+}
+.reader .rd-study [role='status'] {
+  flex: 1 1 25rem;
+  min-width: 0;
+}
+.reader .rd-study-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 650;
+  color: var(--leaf);
+}
+.reader .rd-study p {
+  max-width: 70ch;
+  margin-top: 0.35rem;
+}
+.reader .rd-study p.rd-study-change {
+  color: #843b1e;
+}
+.reader .rd-study button {
+  padding-inline: 0.9rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.reader .rd-study button:hover {
+  color: white;
+  background: var(--leaf);
+}
+.reader .rd-supplement .rd-lead {
+  margin: 1rem 0;
+}
 .reader .rd-clipboard {
   display: block;
   width: 100%;
@@ -340,6 +385,7 @@
   }
   .reader .rd-tools,
   .reader .rd-actions,
+  .reader .rd-study:not(.done),
   .reader .rd-notice,
   .reader .rd-clipboard,
   .reader .rd-remove,

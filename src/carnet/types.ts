@@ -15,7 +15,23 @@ export interface WatchMeta {
   venue: string;
   reason: string;
 }
+export interface Study {
+  state: 'queued' | 'ready' | 'limited';
+  doi: string;
+  ticket: string;
+  original?: { summary: string; body: string };
+  basis?: 'full' | 'abstract';
+  date?: string;
+  reason?: string;
+  summary?: string;
+  body?: string;
+  question?: string;
+  answer?: string;
+  links?: { label: string; url: string }[];
+  tags?: string[];
+}
 export interface Entry {
+  study?: Study;
   watch?: WatchMeta;
   paper?: Paper;
   reading?: 'queue' | 'reading' | 'read';

@@ -1,3 +1,4 @@
+import { delivered, mergeNote } from '../src/carnet/study.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -116,4 +117,37 @@ test('Back off on service rate limits without sending requests to the other regi
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 429 }));
   await assert.rejects(lookupDOI('10.1000/throttled', new AbortController().signal), /429/);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('Deliver only the current study, even if an older result arrives after cancellation', () => {
+  const base = {
+    id: 'a',
+    updated: 5,
+    study: { ticket: '1', doi: '10.9999/demo', state: 'queued' },
+  } as Entry;
+  const fresh = { ...base, updated: 6, study: { ...base.study!, state: 'ready' as const } };
+  assert.equal(delivered(base, fresh), true);
+  assert.equal(delivered({ ...base, study: undefined }, fresh), false);
+  assert.equal(delivered(base, { ...fresh, study: { ...fresh.study, ticket: '2' } }), false);
+  assert.equal(delivered(base, { ...fresh, study: { ...fresh.study, doi: '10.9999/other' } }), false);
+  assert.equal(delivered(base, { ...fresh, updated: 4 }), false);
+});
+test('Autosave may merge a note after an asynchronous delivery, never over a competing edit', () => {
+  const base = {
+    id: 'a',
+    updated: 5,
+    notes: 'draft',
+    study: { ticket: '1', doi: '10.9999/demo', state: 'queued' },
+  } as Entry;
+  const next = { ...base, notes: 'new paragraph' };
+  const fresh = {
+    ...base,
+    updated: 6,
+    study: { ...base.study!, state: 'ready' as const },
+    body: 'study',
+  };
+  assert.deepEqual(mergeNote(base, next, fresh), { ...fresh, notes: 'new paragraph' });
+  assert.equal(mergeNote(base, next, { ...fresh, notes: 'edited elsewhere' }), undefined);
+  assert.equal(mergeNote(base, { ...next, body: 'manual' }, fresh), undefined);
+  assert.equal(mergeNote(base, next, { ...fresh, archived: true }), undefined);
 });

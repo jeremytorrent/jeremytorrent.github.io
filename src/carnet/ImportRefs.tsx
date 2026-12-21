@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, FileUp, X } from 'lucide-react';
+import { BookOpen, Check, ClipboardPaste, FileUp, X } from 'lucide-react';
 import { empty } from './store';
 import type { Entry } from './types';
 import {
+  doiKey,
   extractDOIs,
   duplicateIndex,
   fromRIS,
@@ -24,12 +25,15 @@ const num = (n: number, one: string, plural = one + 's') => n + ' ' + (n === 1 ?
 
 export default function ImportRefs({ items, save, close, openEntry }: Props) {
   const modal = useRef<HTMLDialogElement>(null),
-    picker = useRef<HTMLInputElement>(null);
+    picker = useRef<HTMLInputElement>(null),
+    doiText = useRef<HTMLTextAreaElement>(null);
   const task = useRef<AbortController | null>(null);
   const [mode, setMode] = useState<'doi' | 'ris'>('doi'),
     [dois, setDois] = useState(''),
     [ris, setRis] = useState('');
   const [domain, setDomain] = useState('');
+  const [detailed, setDetailed] = useState(true);
+  const [queued, setQueued] = useState(0);
   const [rows, setRows] = useState<Row[]>([]),
     [selected, setSelected] = useState(new Set<string>()),
     [saved, setSaved] = useState(new Set<string>());
@@ -58,6 +62,7 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
     setFraction(0);
     setRows([]);
     setSaved(new Set());
+    setQueued(0);
     setSelected(new Set());
     setInfo('');
     setError('');
@@ -87,10 +92,30 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
       setStopping(false);
     }
   }
+  async function pasteDOIs() {
+    const field = doiText.current;
+    if (!field || task.current) return;
+    try {
+      // Only request clipboard access in response to the user's explicit click.
+      const text = await navigator.clipboard.readText();
+      if (field !== doiText.current || task.current) return;
+      if (!text.trim()) {
+        field.focus();
+        setError('Le presse-papiers ne contient pas de texte. Colle tes DOI dans le champ.');
+        return;
+      }
+      const value = field.value ? field.value.trimEnd() + '\n' + text : text;
+      clear();
+      setDois(value);
+    } catch {
+      if (field !== doiText.current || task.current) return;
+      field.focus();
+      setError('Colle tes DOI directement dans le champ avec un appui long, Ctrl + V ou ⌘ + V.');
+    }
+  }
   async function readFile(file: File) {
     if (task.current) return;
     clear();
-    reset('');
     if (file.size > maxSize)
       return setError('Le fichier dépasse 5 Mo. Choisis une sélection plus petite.');
     const job = (task.current = new AbortController());
@@ -219,10 +244,20 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
       for (let i = 0; i < chosen.length; i++) {
         if (job.signal.aborted) break;
         const entry = chosen[i].entry;
+        const doi = mode === 'doi' && detailed ? doiKey(entry.links[0]?.url ?? '') : '';
         setFraction(i / chosen.length);
         setProgress('Enregistrement de la fiche ' + (i + 1) + ' sur ' + chosen.length + '…');
-        await save({ ...entry, domain: domain.trim() }, []);
+        const record = { ...entry, domain: domain.trim() };
+        if (doi)
+          record.study = {
+            state: 'queued',
+            doi,
+            ticket: crypto.randomUUID(),
+            original: { summary: entry.summary, body: entry.body },
+          };
+        await save(record, []);
         if (!task.current) return;
+        if (doi) setQueued((count) => count + 1);
         setSaved((prev) => new Set(prev).add(entry.id));
         setSelected((prev) => {
           const next = new Set(prev);
@@ -322,13 +357,21 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
             />
             {mode === 'doi' ? (
               <>
-                <button className="basic" onClick={() => picker.current?.click()}>
-                  <FileUp />
-                  Choisir un fichier CSV, TSV ou TXT
-                </button>
-                <label>
-                  Ou colle tes DOI, liens ou références bibliographiques
+                <div className="imp-paste">
+                  <div className="imp-paste-head">
+                    <label htmlFor="imp-dois">Colle un ou plusieurs DOI</label>
+                    {typeof navigator.clipboard?.readText === 'function' && (
+                      <button className="basic" onClick={pasteDOIs}>
+                        <ClipboardPaste size={17} aria-hidden="true" />
+                        {dois.trim() ? 'Coller à la suite' : 'Coller'}
+                      </button>
+                    )}
+                  </div>
                   <textarea
+                    id="imp-dois"
+                    ref={doiText}
+                    aria-describedby="imp-dois-hint"
+                    autoCorrect="off"
                     autoCapitalize="none"
                     autoComplete="off"
                     spellCheck={false}
@@ -340,7 +383,11 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                     }}
                     placeholder={'10.1287/orsc.2.1.71\nhttps://doi.org/10.2307/2095101'}
                   />
-                </label>
+                  <small id="imp-dois-hint">
+                    Jusqu’à {maxDois} DOI par lot. Tu peux aussi coller des liens ou une bibliographie
+                    complète contenant des DOI.
+                  </small>
+                </div>
                 {typeof parsed === 'string' ? (
                   <p role="alert">{parsed}</p>
                 ) : (
@@ -357,10 +404,13 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                     <small>Aucun DOI détecté. Vérifie le texte ou utilise un fichier RIS.</small>
                   ))
                 )}
+                <button className="text-action imp-file" onClick={() => picker.current?.click()}>
+                  <FileUp size={18} aria-hidden="true" />
+                  Ou choisir un fichier CSV, TSV ou TXT (5 Mo max.)
+                </button>
                 <small>
-                  Jusqu’à {maxDois} DOI par lot et 5 Mo par fichier. La détection se fait sur ton
-                  appareil. « Prévisualiser » envoie uniquement les DOI absents à Crossref ou DataCite, y
-                  compris pour les dépôts Zenodo.
+                  Ton appareil détecte les DOI. « Prévisualiser » transmet seulement les DOI absents de
+                  ta bibliothèque à Crossref ou DataCite.
                 </small>
               </>
             ) : (
@@ -391,6 +441,24 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
           </fieldset>
         ) : (
           <>
+            {available.length > 0 && mode === 'doi' && (
+              <div className="imp-study">
+                <input
+                  id="imp-details"
+                  type="checkbox"
+                  checked={detailed}
+                  onChange={(e) => setDetailed(e.target.checked)}
+                  disabled={busy}
+                  aria-describedby="imp-study-info"
+                />
+                <label htmlFor="imp-details">Créer des fiches détaillées en français</label>
+                <small id="imp-study-info">
+                  ChatGPT traite les nouveaux DOI par petits lots, chaque heure. Seuls les DOI lui sont
+                  transmis. Tes notes et tes PDF restent privés. Le niveau de détail dépend des sources
+                  accessibles.
+                </small>
+              </div>
+            )}
             {available.length > 0 && (
               <label>
                 Domaine des nouvelles fiches (facultatif)
@@ -431,6 +499,12 @@ export default function ImportRefs({ items, save, close, openEntry }: Props) {
                 {saved.size
                   ? 'Les fiches sont dans ta bibliothèque.'
                   : 'Ces références sont déjà dans ta bibliothèque.'}
+              </p>
+            )}
+            {!busy && queued > 0 && (
+              <p role="status" className="imp-ready">
+                {num(queued, 'fiche détaillée en attente', 'fiches détaillées en attente')}. Tu peux
+                fermer cette fenêtre.
               </p>
             )}
             {rows.map(({ entry: e, existing }) => {

@@ -1,4 +1,6 @@
+import { mergeNote } from './study';
 import { createClient } from '@supabase/supabase-js';
+import { forgetAllBrowsers, forgetOtherBrowsers } from './trust';
 import type { Entry } from './types';
 
 const base = 'https://kombunjdtuxlruryxhpb.supabase.co';
@@ -82,7 +84,28 @@ export async function logout() {
     finish();
   }
 }
+export async function browserCall(
+  operation: 'enroll' | 'challenge' | 'prove' | 'forget' | 'all' | 'others',
+  browser_id?: string,
+  answer?: string,
+) {
+  const { data, error } = await db.rpc('library_browser', {
+    operation,
+    browser_id: browser_id ?? null,
+    answer: answer ?? null,
+  });
+  if (error || !data || data.ok !== true) throw Error('Vérification du navigateur indisponible.');
+  return data as {
+    browser?: string;
+    secret?: string;
+    expires?: number;
+    nonce?: string;
+    seconds?: number;
+    forgotten?: boolean;
+  };
+}
 export async function revokeOthers() {
+  await forgetOtherBrowsers();
   const { error } = await db.auth.signOut({ scope: 'others' });
   if (error) throw Error('Impossible de déconnecter les autres appareils.');
 }
@@ -105,6 +128,7 @@ export async function changePassword(email: string, password: string, replacemen
   const result = await check.auth.signInWithPassword({ email, password });
   if (result.error || !result.data.user) throw Error('Mot de passe actuel incorrect.');
   await check.auth.signOut({ scope: 'local' });
+  await forgetAllBrowsers();
   const { error } = await db.auth.updateUser({ current_password: password, password: replacement });
   if (error) throw Error('Modification impossible.');
   const revocation = await db.auth.signOut({ scope: 'others' });
@@ -173,7 +197,17 @@ export async function list() {
     if (data.length < 100) return entries;
   }
 }
-export async function write(item: Entry) {
+export async function recentStudies(after: number) {
+  const { data, error } = await table()
+    .select(columns)
+    .gt('updated', after)
+    .in('data->study->>state', ['ready', 'limited'])
+    .order('updated', { ascending: false })
+    .limit(300);
+  if (error) throw Error('Actualisation indisponible.');
+  return (data as Row[]).map(unpack);
+}
+export async function write(item: Entry, prior?: Entry): Promise<Entry> {
   const { id, created, updated, ...data } = item;
   if (JSON.stringify(data).length > 600000) throw Error('Cette fiche est trop longue.');
   const q = updated
@@ -181,6 +215,13 @@ export async function write(item: Entry) {
     : table().insert({ id, data });
   const res = await q.select(columns).maybeSingle();
   if (res.error) throw Error('Enregistrement impossible. Vérifie ta connexion, puis réessaie.');
+  if (!res.data && prior?.study?.state === 'queued' && item.notes !== prior.notes) {
+    const current = await table().select(columns).eq('id', id).maybeSingle();
+    if (!current.error && current.data) {
+      const note = mergeNote(prior, item, unpack(current.data as Row));
+      if (note) return write(note);
+    }
+  }
   if (!res.data) throw Error(stale);
   return unpack(res.data as Row);
 }

@@ -24,6 +24,7 @@ import {
   NotebookPen,
 } from 'lucide-react';
 import type { Entry, WatchState } from './types';
+import { delivered } from './study';
 import Watch, { WatchDetail } from './Watch';
 import Gate from './Gate';
 import Security, { Devices } from './Security';
@@ -98,6 +99,7 @@ function PDF({ url, name, close }: { url: string; name: string; close: () => voi
   );
 }
 function Account({ items, user }: { items: Entry[]; user: Viewer }) {
+  const [elevated, setElevated] = useState(false);
   const [message, setMessage] = useState(''),
     [saving, busy] = useState(false);
   async function change(e: SubmitEvent<HTMLFormElement>) {
@@ -128,7 +130,7 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
   const used = db.volume(items);
   return (
     <div className="account">
-      <Devices />
+      <Devices onAssurance={setElevated} />
       <h2>Fichiers privés</h2>
       <p>{labelSize(used)} sur 1 Go de PDF joints aux fiches, archives comprises.</p>
       <progress value={used} max={db.cap} />
@@ -148,32 +150,39 @@ function Account({ items, user }: { items: Entry[]; user: Viewer }) {
       <h2>Mot de passe</h2>
       <p>Utilise un mot de passe unique et aléatoire créé par ton gestionnaire de mots de passe.</p>
       <p>{user.email}</p>
-      <form onSubmit={change}>
-        <input hidden readOnly value={user.email} autoComplete="username" />
-        <label>
-          Mot de passe actuel
-          <input type="password" name="current" required autoComplete="current-password" />
-        </label>
-        <label>
-          Nouveau mot de passe
-          <input
-            type="password"
-            minLength={15}
-            name="next"
-            required
-            autoComplete="new-password"
-            placeholder="15 caractères minimum"
-          />
-        </label>
-        <label>
-          Confirmer le mot de passe
-          <input type="password" name="confirm" autoComplete="new-password" required />
-        </label>
-        <button disabled={saving} className="solid">
-          Modifier mon mot de passe
-        </button>
-        <p role="status">{message}</p>
-      </form>
+      {!elevated ? (
+        <p>
+          <a href="#verify-security">Confirme ton identité avec un code</a> pour modifier ton mot de
+          passe.
+        </p>
+      ) : (
+        <form onSubmit={change}>
+          <input hidden readOnly value={user.email} autoComplete="username" />
+          <label>
+            Mot de passe actuel
+            <input type="password" name="current" required autoComplete="current-password" />
+          </label>
+          <label>
+            Nouveau mot de passe
+            <input
+              type="password"
+              minLength={15}
+              name="next"
+              required
+              autoComplete="new-password"
+              placeholder="15 caractères minimum"
+            />
+          </label>
+          <label>
+            Confirmer le mot de passe
+            <input type="password" name="confirm" autoComplete="new-password" required />
+          </label>
+          <button disabled={saving} className="solid">
+            Modifier mon mot de passe
+          </button>
+          <p role="status">{message}</p>
+        </form>
+      )}
     </div>
   );
 }
@@ -228,6 +237,11 @@ function Desk({ user }: { user: Viewer }) {
               i.kind,
               i.summary,
               i.body,
+              i.study?.summary,
+              i.study?.body,
+              i.study?.question,
+              i.study?.answer,
+              ...(i.study?.tags || []),
               i.domain,
               i.notes,
               i.question,
@@ -294,11 +308,54 @@ function Desk({ user }: { user: Viewer }) {
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, []);
+  useEffect(() => {
+    if (draft || importing || loading) return;
+    const pending = items.filter((e) => !e.archived && e.study?.state === 'queued');
+    if (!pending.length) return;
+    const after = Math.min(...pending.map((e) => e.updated));
+    let disposed = false,
+      loadingResults = false;
+    const check = async () => {
+      if (disposed || loadingResults || document.visibilityState !== 'visible') return;
+      loadingResults = true;
+      try {
+        const rows = await db.recentStudies(after);
+        if (disposed || !rows.length) return;
+        const fresh = new Map(rows.map((r) => [r.id, r]));
+        setItems((existing) => {
+          let changed = false;
+          const next = existing.map((e) => {
+            const newer = fresh.get(e.id);
+            if (!newer || !delivered(e, newer)) return e;
+            changed = true;
+            return newer;
+          });
+          return changed ? next : existing;
+        });
+      } catch {
+        // Leave pending cards in place if offline and try again on the next tick.
+      } finally {
+        loadingResults = false;
+      }
+    };
+    const timer = window.setInterval(check, 90000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [items, draft, importing, loading]);
   function put(item: Entry) {
     setItems((all) => [item, ...all.filter((x) => x.id !== item.id)]);
   }
   async function update(item: Entry) {
-    put(await db.write(item));
+    put(
+      await db.write(
+        item,
+        items.find((e) => e.id === item.id),
+      ),
+    );
   }
   async function action(f: () => Promise<void>) {
     if (busy) return;
@@ -500,7 +557,7 @@ function Desk({ user }: { user: Viewer }) {
                   </select>
                   <button className="text-action" onClick={() => showImport(true)}>
                     <FileInput />
-                    Importer<span> DOI ou RIS</span>
+                    Importer des DOI<span> ou RIS</span>
                   </button>
                 </div>
                 <div className="count" aria-live="polite">
@@ -528,6 +585,17 @@ function Desk({ user }: { user: Viewer }) {
                             )}
                             {e.summary && <span className="summary">{e.summary}</span>}
                             <span className="words">
+                              {e.study && (
+                                <span className="reading-label">
+                                  {
+                                    {
+                                      queued: 'Fiche en attente',
+                                      ready: 'Fiche détaillée',
+                                      limited: 'Sources insuffisantes',
+                                    }[e.study.state]
+                                  }
+                                </span>
+                              )}
                               {e.reading && (
                                 <span className="reading-label">
                                   {{ queue: 'À lire', reading: 'En cours', read: 'Lu' }[e.reading]}

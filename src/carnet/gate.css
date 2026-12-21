@@ -183,6 +183,67 @@
   outline: 2px solid var(--leaf, #1d604e);
   outline-offset: 3px;
 }
+.gate .trust-choice label {
+  grid-template-columns: 1.2rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  cursor: pointer;
+  padding-block: 0.15rem;
+}
+.gate .trust-choice input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.08rem;
+  padding: 0;
+  accent-color: var(--leaf);
+  cursor: pointer;
+}
+.trust-choice small {
+  display: block;
+  margin: 0.2rem 0 0 1.85rem;
+}
+.trust-notice,
+.trust-verify {
+  color: var(--ink);
+  background: #fff2e4;
+  padding: 0.8rem 1.2rem;
+}
+.trust-notice,
+.trust-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.trust-notice {
+  justify-content: center;
+}
+.trust-actions {
+  flex-wrap: wrap;
+}
+.trust-verify {
+  scroll-margin-top: 5rem;
+  background: var(--wash);
+  border-radius: 0.8rem;
+  padding: 1.15rem;
+}
+.trust-verify p {
+  margin-top: 0;
+}
+.trust-verify select {
+  display: block;
+  max-width: 100%;
+  margin: 0.35rem 0 1rem;
+  padding: 0.55rem;
+  background: white;
+  border: 1px solid #c9d5ce;
+  border-radius: 0.55rem;
+}
+.trust-verify .otp-form {
+  max-width: 28rem;
+}
+.trust-verify input {
+  margin-bottom: 0;
+}
 @media (max-width: 46rem) {
   .gate {
     padding: max(0.8rem, env(safe-area-inset-top)) 0.85rem max(0.85rem, env(safe-area-inset-bottom));

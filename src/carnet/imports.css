@@ -89,6 +89,56 @@
 .ref-import textarea {
   resize: vertical;
 }
+.ref-import .imp-paste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+}
+.ref-import .imp-paste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.ref-import .imp-paste-head label {
+  font-size: 1rem;
+}
+.ref-import .imp-paste-head button {
+  flex: none;
+  font-size: 0.9rem;
+  padding-inline: 0.75rem;
+}
+.ref-import .imp-file {
+  justify-self: start;
+  text-align: left;
+  font-size: 0.9rem;
+}
+.ref-import .imp-file svg {
+  flex: none;
+}
+.ref-import .imp-study {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3rem 0.75rem;
+  padding: 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: 0.7rem;
+  background: var(--wash);
+}
+.ref-import .imp-study input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--leaf);
+  cursor: pointer;
+}
+.ref-import .imp-study label {
+  color: var(--leaf);
+  cursor: pointer;
+}
+.ref-import .imp-study small {
+  grid-column: 2;
+}
 .ref-import :is(small, .imp-info) {
   color: var(--muted);
   font: 400 0.9rem/1.5 var(--sans);
